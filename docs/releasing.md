@@ -29,7 +29,11 @@ change (each PR adds its line). If something is missing, fix the CHANGELOG first
 
 ## Steps
 
-1. **Release PR.** On a branch `release/vX.Y.Z` from `main`, in `CHANGELOG.md`:
+0. **Immutable releases are on**, so the release can never be edited or retargeted:
+   `gh api repos/stakater/actions/immutable-releases -q .enabled` must print `true`.
+   If not, stop and ask the owner (it is a repository setting).
+1. **Release PR.** On a branch `release/vX.Y.Z` from `main` (the first one was
+   `release/r1-v0.1.0`), in `CHANGELOG.md`:
    - rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and add a new empty
      `## [Unreleased]` above it (re-date it if the merge slips to another day);
    - update the link references at the bottom:
@@ -42,20 +46,28 @@ change (each PR adds its line). If something is missing, fix the CHANGELOG first
    (another merge could land in between):
    `sha=$(gh pr view <n> --repo stakater/actions --json mergeCommit -q .mergeCommit.oid)`.
 3. **Run every test against exactly that commit.** The action test workflows run on
-   pull requests only, so the merge commit itself has only `verify`. While `main` is
-   still `$sha`, dispatch them all and require every run on `$sha` to succeed:
+   pull requests only, so the merge commit itself has only `verify`. Pin a temporary
+   branch to `$sha` (nothing can move it, unlike `main`), dispatch every test workflow
+   on it, and require **one successful run per workflow**:
 
    ```sh
-   test "$(gh api repos/stakater/actions/commits/main -q .sha)" = "$sha"
-   for wf in .github/workflows/test-*.yaml; do
-     gh workflow run "$(basename "$wf")" --repo stakater/actions --ref main
+   b="release-check/vX.Y.Z"
+   gh api repos/stakater/actions/git/refs -f ref="refs/heads/$b" -f sha="$sha"
+   want=$(git ls-tree --name-only "$sha" .github/workflows/ | grep -c '/test-.*\.yaml$')
+   for wf in $(git ls-tree --name-only "$sha" .github/workflows/ | grep '/test-.*\.yaml$'); do
+     gh workflow run "$(basename "$wf")" --repo stakater/actions --ref "$b"
    done
-   # then, once they finish: every run of each test workflow for $sha must be "success"
-   gh run list --repo stakater/actions --commit "$sha" --json workflowName,conclusion
+   # when all have finished (status "completed"):
+   gh run list --repo stakater/actions --branch "$b" --event workflow_dispatch -L 100 \
+     --json workflowName,headSha,status,conclusion \
+     | jq --arg sha "$sha" '[.[] | select(.headSha == $sha and .conclusion == "success")
+         | .workflowName] | unique | length'
+   # must equal $want; then delete the temporary branch:
+   gh api -X DELETE "repos/stakater/actions/git/refs/heads/$b"
    ```
 
-   This also re-checks that the pinned download URLs and signatures still verify. If
-   `main` moved before the dispatch, start again from the new commit or stop.
+   Also the push run of `ci` (`verify`) on `$sha` must be `success`. This re-checks
+   that the pinned download URLs and signatures still verify.
 4. **Create the tag first, on that commit.** Creating the ref fails (HTTP 422) if the
    tag already exists, so a release can never attach to a wrong, older tag:
 
@@ -68,7 +80,7 @@ change (each PR adds its line). If something is missing, fix the CHANGELOG first
    step 4:
 
    ```sh
-   awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > notes.md
+   awk '/^## \[X\.Y\.Z\]/{f=1;next} /^## \[/{f=0} f && !/^\[.*\]: /' CHANGELOG.md > notes.md
    gh release create vX.Y.Z --repo stakater/actions --verify-tag \
      --title vX.Y.Z --notes-file notes.md --latest
    ```
@@ -81,6 +93,8 @@ change (each PR adds its line). If something is missing, fix the CHANGELOG first
    gh release view vX.Y.Z --repo stakater/actions
    ```
 
+   If step 5 fails after step 4, fix the cause and re-run step 5 only: never delete or
+   move the tag.
 7. Record the release (tag and SHA) on the Jira story and in the roadmap if it closes one.
 
 A release tag is **never moved or deleted**. A bad release is fixed by the next one.
