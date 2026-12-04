@@ -1,0 +1,33 @@
+name: setup-buildx
+description: Create, bootstrap and select a docker-container buildx builder. Replaces docker/setup-buildx-action.
+inputs:
+  image:
+    description: BuildKit image for the builder. Must be pinned by digest (@sha256:...). An image= line in driver-opts overrides it and must be pinned too.
+    required: false
+    # moby/buildkit:v0.35.1 (released 2026-11-19), index digest.
+    default: docker.io/moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+  driver-opts:
+    description: Extra docker-container driver options, one key=value per line (e.g. network=host).
+    required: false
+    default: ""
+  buildkitd-flags:
+    description: Flags passed to buildkitd (e.g. --debug).
+    required: false
+    default: ""
+outputs:
+  name:
+    description: Name of the builder that was created and selected.
+    value: ${{ steps.create.outputs.name }}
+runs:
+  using: composite
+  steps:
+    - name: Create builder
+      id: create
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        DRIVER_OPTS: ${{ inputs.driver-opts }}
+        BUILDKITD_FLAGS: ${{ inputs.buildkitd-flags }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/setup-buildx.sh"

@@ -1,0 +1,25 @@
+name: docker-login
+description: Log in to a container registry with `docker login --password-stdin`. Replaces docker/login-action.
+inputs:
+  registry:
+    description: Registry host (e.g. ghcr.io, quay.io). Empty means Docker Hub.
+    required: false
+    default: ""
+  username:
+    description: Username for the registry.
+    required: true
+  password:
+    description: Password or token for the registry. Pass it from a secret.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: docker login
+      shell: bash
+      env:
+        REGISTRY: ${{ inputs.registry }}
+        USERNAME: ${{ inputs.username }}
+        PASSWORD: ${{ inputs.password }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/docker-login.sh"

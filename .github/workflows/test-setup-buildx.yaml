@@ -1,0 +1,100 @@
+name: test-setup-buildx
+
+on:
+  pull_request:
+    paths: ['setup-buildx/**', '.github/workflows/test-setup-buildx.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Default builder
+        id: default
+        uses: ./setup-buildx # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+
+      - name: Assert default builder uses the pinned BuildKit image and is selected
+        env:
+          NAME: ${{ steps.default.outputs.name }}
+        run: |
+          set -euo pipefail
+          [[ "$NAME" == builder-* ]] || { echo "::error::bad name output '$NAME'"; exit 1; }
+          docker buildx inspect "$NAME" | tee inspect.txt
+          grep -Eq '^Driver:\s+docker-container$' inspect.txt
+          grep -Eq '^Status:\s+running$' inspect.txt
+          current="$(docker buildx inspect | awk '/^Name:/ && !n++ {print $2}')"
+          [[ "$current" == "$NAME" ]] || { echo "::error::current builder is $current, want $NAME"; exit 1; }
+          want="$(yq -r '.inputs.image.default' setup-buildx/action.yml)"
+          got="$(docker inspect --format '{{.Config.Image}}' "buildx_buildkit_${NAME}0")"
+          echo "buildkit image: $got"
+          [[ "$got" == "$want" ]] || { echo "::error::buildkit image $got, want $want"; exit 1; }
+
+      - name: Builder with driver-opts and buildkitd-flags
+        id: custom
+        uses: ./setup-buildx # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          driver-opts: |
+            network=host
+          buildkitd-flags: --debug
+
+      - name: Assert driver-opts and flags were applied
+        env:
+          NAME: ${{ steps.custom.outputs.name }}
+          OTHER: ${{ steps.default.outputs.name }}
+        run: |
+          set -euo pipefail
+          [[ "$NAME" != "$OTHER" ]] || { echo "::error::builder names must be unique"; exit 1; }
+          c="buildx_buildkit_${NAME}0"
+          [[ "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$c")" == host ]]
+          docker inspect --format '{{json .Args}}' "$c" | tee args.json
+          jq -e 'index("--debug") != null' args.json
+
+      - name: Tag-only BuildKit images are refused with the right reason
+        env:
+          SCRIPT: setup-buildx/setup-buildx.sh
+        run: |
+          set -euo pipefail
+          expect_fail() {
+            local want="$1" out; shift
+            if out="$(env "$@" "$SCRIPT" 2>&1)"; then
+              echo "::error::accepted: $*"; exit 1
+            fi
+            if ! grep -qF -- "$want" <<< "$out"; then
+              printf '%s\n' "${out//::/: :}"; echo "::error::missing reason '$want' for: $*"; exit 1
+            fi
+            echo "ok: rejected with: $want"
+          }
+          want="BuildKit image must be pinned by digest (<image>@sha256:<64 hex>)"
+          # The tag-only images stakater/.github passes today.
+          expect_fail "$want, got 'moby/buildkit:v0.10.6'" IMAGE=moby/buildkit:v0.10.6
+          expect_fail "$want, got 'moby/buildkit:v0.9.3'" DRIVER_OPTS=image=moby/buildkit:v0.9.3
+          expect_fail "$want, got 'moby/buildkit:v0.35.1@sha256:short'" IMAGE=moby/buildkit:v0.35.1@sha256:short
+          expect_fail "no BuildKit image given" IMAGE=
+          # buildx splits each driver-opt as CSV and a later image= wins: these must not slip through.
+          expect_fail "$want, got 'moby/buildkit:v0.10.6'" DRIVER_OPTS='network=host,image=moby/buildkit:v0.10.6'
+          expect_fail "driver-opts: quotes are not supported" DRIVER_OPTS='"image=moby/buildkit:latest"'
+          expect_fail "driver-opts: quotes are not supported" DRIVER_OPTS="'image=moby/buildkit:latest'"
+          expect_fail "$want, got 'moby/buildkit:latest'" DRIVER_OPTS='Image=moby/buildkit:latest'
+          expect_fail "$want, got 'moby/buildkit:latest'" DRIVER_OPTS='network=host , IMAGE = moby/buildkit:latest '
+          pinned="$(yq -r '.inputs.image.default' setup-buildx/action.yml)"
+          expect_fail "driver-opts: more than one image= given" DRIVER_OPTS="image=$pinned,image=$pinned"
+          expect_fail "driver-opts: more than one image= given" DRIVER_OPTS=$'image='"$pinned"$'\nnetwork=host,image=moby/buildkit:latest'

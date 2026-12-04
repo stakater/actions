@@ -1,0 +1,83 @@
+name: docker-build-push
+description: Build (and optionally push) an image with `docker buildx build`. Replaces docker/build-push-action (no cache inputs).
+inputs:
+  context:
+    description: Build context path.
+    required: false
+    default: .
+  file:
+    description: Path to the Dockerfile. Default is <context>/Dockerfile.
+    required: false
+    default: ""
+  platforms:
+    description: Comma-separated target platforms (e.g. linux/amd64,linux/arm64).
+    required: false
+    default: ""
+  tags:
+    description: Image tags, one per line or comma-separated.
+    required: false
+    default: ""
+  labels:
+    description: Image labels, one key=value per line.
+    required: false
+    default: ""
+  build-args:
+    description: Build arguments, one KEY=value per line.
+    required: false
+    default: ""
+  build-contexts:
+    description: Additional build contexts, one name=path per line.
+    required: false
+    default: ""
+  secrets:
+    description: Build secrets, one id=value per line, value taken verbatim (no CSV quoting). Mounted with RUN --mount=type=secret,id=<id>.
+    required: false
+    default: ""
+  target:
+    description: Target stage to build.
+    required: false
+    default: ""
+  pull:
+    description: Always pull newer versions of base images (true/false).
+    required: false
+    default: "false"
+  push:
+    description: Push the image to the registry (true/false).
+    required: false
+    default: "false"
+  load:
+    description: Load the single-platform result into the local docker image store (true/false).
+    required: false
+    default: "false"
+outputs:
+  digest:
+    description: Image (index) digest. Empty unless pushed or loaded.
+    value: ${{ steps.build.outputs.digest }}
+  imageid:
+    description: Image config digest.
+    value: ${{ steps.build.outputs.imageid }}
+  metadata:
+    description: Build result metadata (JSON, one line) from --metadata-file.
+    value: ${{ steps.build.outputs.metadata }}
+runs:
+  using: composite
+  steps:
+    - name: docker buildx build
+      id: build
+      shell: bash
+      env:
+        IN_CONTEXT: ${{ inputs.context }}
+        IN_FILE: ${{ inputs.file }}
+        IN_PLATFORMS: ${{ inputs.platforms }}
+        IN_TAGS: ${{ inputs.tags }}
+        IN_LABELS: ${{ inputs.labels }}
+        IN_BUILD_ARGS: ${{ inputs.build-args }}
+        IN_BUILD_CONTEXTS: ${{ inputs.build-contexts }}
+        IN_SECRETS: ${{ inputs.secrets }}
+        IN_TARGET: ${{ inputs.target }}
+        IN_PULL: ${{ inputs.pull }}
+        IN_PUSH: ${{ inputs.push }}
+        IN_LOAD: ${{ inputs.load }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/docker-build-push.sh"

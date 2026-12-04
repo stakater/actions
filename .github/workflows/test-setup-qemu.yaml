@@ -1,0 +1,54 @@
+name: test-setup-qemu
+
+on:
+  pull_request:
+    paths: ['setup-qemu/**', '.github/workflows/test-setup-qemu.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    env:
+      # busybox:1.37.0 per-platform manifest digests (one ref per platform: the docker image store
+      # cannot hold two platforms of the same index digest).
+      BUSYBOX_AMD64: docker.io/library/busybox@sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4
+      BUSYBOX_ARM64: docker.io/library/busybox@sha256:d82c2ab94640ded77cf76514ce6a84870761105058a4a9e51b05a8a79be97a6c
+      BUSYBOX_ARMV7: docker.io/library/busybox@sha256:91aa2a66a996afa9821eed6758ed0489ee891c50f4b8940b7b3db500b79f029f
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - uses: ./setup-qemu # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          platforms: amd64,arm64,arm
+
+      - name: Assert a foreign-arch container runs
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            x86_64) platform=linux/arm64; image="$BUSYBOX_ARM64"; want=aarch64 ;;
+            aarch64) platform=linux/amd64; image="$BUSYBOX_AMD64"; want=x86_64 ;;
+            *) echo "unexpected runner arch $(uname -m)"; exit 1 ;;
+          esac
+          got="$(docker run --rm --platform "$platform" "$image" uname -m)"
+          echo "$platform -> $got"
+          [[ "$got" == "$want" ]] || { echo "::error::expected $want, got $got"; exit 1; }
+          got="$(docker run --rm --platform linux/arm/v7 "$BUSYBOX_ARMV7" uname -m)"
+          echo "linux/arm/v7 -> $got"
+          [[ "$got" == armv7l ]] || { echo "::error::expected armv7l, got $got"; exit 1; }

@@ -1,0 +1,19 @@
+name: setup-qemu
+description: Register QEMU binfmt handlers so buildx can build foreign-arch images. Replaces docker/setup-qemu-action.
+inputs:
+  platforms:
+    description: Comma-separated platforms to install emulators for (e.g. arm64,arm), or "all".
+    required: false
+    default: all
+runs:
+  using: composite
+  steps:
+    - name: Install binfmt handlers
+      shell: bash
+      env:
+        PLATFORMS: ${{ inputs.platforms }}
+        # tonistiigi/binfmt:qemu-v10.2.3 (released 2026-06-08), index digest.
+        IMAGE: docker.io/tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+      run: |
+        set -euo pipefail
+        docker run --rm --privileged "$IMAGE" --install "$PLATFORMS"

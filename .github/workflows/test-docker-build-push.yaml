@@ -1,0 +1,248 @@
+name: test-docker-build-push
+
+on:
+  pull_request:
+    paths:
+      - 'docker-build-push/**'
+      - 'setup-qemu/**'
+      - 'setup-buildx/**'
+      - '.github/workflows/test-docker-build-push.yaml'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    services:
+      registry:
+        # registry:2 (2.8.3), index digest. Throwaway, no auth.
+        image: docker.io/library/registry@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+        ports:
+          - 5000:5000
+    env:
+      IMAGE: localhost:5000/fixture
+      # Must reach the build verbatim: spaces, quotes, glob, command substitution, comma, '='.
+      GREETING: hi $(touch /tmp/pwned) `id` ; "q" 'x' * a,b k=v
+      SECRET_VALUE: not-a-real-secret-only-for-tests
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - uses: ./setup-qemu # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+      - uses: ./setup-buildx # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          # The builder runs in a container; host networking lets it reach the registry on localhost:5000.
+          driver-opts: network=host
+
+      - name: Build and push a multi-arch image
+        id: push
+        uses: ./docker-build-push # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          context: docker-build-push/testdata
+          file: docker-build-push/testdata/Dockerfile
+          platforms: linux/amd64,linux/arm64,linux/arm
+          pull: true
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:a,${{ env.IMAGE }}:b
+            ${{ env.IMAGE }}:c
+          labels: |
+            org.opencontainers.image.title=fixture
+            org.example.spaced=a b c=d
+            --no-cache=stays-a-label
+          build-args: |
+            GREETING=${{ env.GREETING }}
+          build-contexts: |
+            extra=docker-build-push/testdata/extra
+          secrets: |
+            token=${{ env.SECRET_VALUE }}
+
+      - name: Assert digest output matches the registry, platforms and labels
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          IMAGEID: ${{ steps.push.outputs.imageid }}
+          METADATA: ${{ steps.push.outputs.metadata }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::bad digest output '$DIGEST'"; exit 1; }
+          [[ "$IMAGEID" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::bad imageid output '$IMAGEID'"; exit 1; }
+          jq -e --arg d "$DIGEST" '."containerimage.digest" == $d' <<< "$METADATA"
+          for tag in a b c; do
+            got="$(docker buildx imagetools inspect "$IMAGE:$tag" --format '{{json .Manifest}}' | jq -r .digest)"
+            echo "$IMAGE:$tag -> $got"
+            [[ "$got" == "$DIGEST" ]] || { echo "::error::$IMAGE:$tag is $got, output says $DIGEST"; exit 1; }
+          done
+          docker buildx imagetools inspect "$IMAGE:a" --format '{{json .Manifest}}' \
+            | jq -r '[.manifests[].platform | select(.os == "linux") | .architecture + (if .variant then "/" + .variant else "" end)] | sort | join(" ")' \
+            | tee platforms.txt
+          [[ "$(cat platforms.txt)" == "amd64 arm/v7 arm64" ]]
+          docker buildx imagetools inspect "$IMAGE:a" --format '{{json .Image}}' > image.json
+          jq -e '.["linux/arm64"].config.Labels["org.example.spaced"] == "a b c=d"' image.json
+          jq -e '.["linux/arm/v7"].config.Labels["org.opencontainers.image.title"] == "fixture"' image.json
+          jq -e '.["linux/amd64"].config.Labels["--no-cache"] == "stays-a-label"' image.json
+
+      - name: Assert the pushed image carries max-mode provenance with the run's builder-id
+        env:
+          WANT_ID: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          n="$(docker buildx imagetools inspect "$IMAGE:a" --format '{{json .Manifest}}' \
+            | jq '[.manifests[] | select(.annotations["vnd.docker.reference.type"] == "attestation-manifest")] | length')"
+          echo "attestation manifests: $n"
+          [[ "$n" == 3 ]] || { echo "::error::want 3 attestation manifests (one per platform), got $n"; exit 1; }
+          docker buildx imagetools inspect "$IMAGE:a" --format '{{json .Provenance}}' > provenance.json
+          jq -c '.["linux/amd64"].SLSA | keys' provenance.json
+          jq -e --arg id "$WANT_ID" '[.["linux/amd64"] | .. | strings | select(. == $id)] | length > 0' provenance.json
+          # stakater/actions is public, so mode=max: buildConfig is only recorded in max mode.
+          jq -e '[.["linux/amd64"] | .. | objects | has("buildConfig")] | any' provenance.json
+
+      - name: Single-platform push
+        id: single
+        uses: ./docker-build-push # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          context: docker-build-push/testdata
+          target: base
+          push: true
+          tags: ${{ env.IMAGE }}:single
+          build-contexts: extra=docker-build-push/testdata/extra
+          secrets: token=${{ env.SECRET_VALUE }}
+
+      - name: Assert single-platform digest matches the registry
+        env:
+          DIGEST: ${{ steps.single.outputs.digest }}
+        run: |
+          set -euo pipefail
+          got="$(docker buildx imagetools inspect "$IMAGE:single" --format '{{json .Manifest}}' | jq -r .digest)"
+          echo "$IMAGE:single -> $got (output $DIGEST)"
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$got" == "$DIGEST" ]]
+
+      - name: Build without push or load
+        id: nowhere
+        uses: ./docker-build-push # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          context: docker-build-push/testdata
+          target: base
+          build-contexts: extra=docker-build-push/testdata/extra
+          secrets: token=${{ env.SECRET_VALUE }}
+
+      - name: Assert digest is empty when nothing was exported
+        env:
+          DIGEST: ${{ steps.nowhere.outputs.digest }}
+          METADATA: ${{ steps.nowhere.outputs.metadata }}
+        run: |
+          set -euo pipefail
+          [[ -z "$DIGEST" ]] || { echo "::error::digest should be empty, got $DIGEST"; exit 1; }
+          jq -e 'type == "object"' <<< "$METADATA"
+
+      - name: Build a target stage and load it locally
+        id: load
+        uses: ./docker-build-push # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          context: docker-build-push/testdata
+          target: base
+          load: true
+          tags: fixture:loaded
+          build-args: GREETING=${{ env.GREETING }}
+          build-contexts: extra=docker-build-push/testdata/extra
+          secrets: token=${{ env.SECRET_VALUE }}
+
+      - name: Assert build-args, secrets, build-contexts and target reached the build
+        env:
+          IMAGEID: ${{ steps.load.outputs.imageid }}
+        run: |
+          set -euo pipefail
+          [[ ! -e /tmp/pwned ]] || { echo "::error::build-arg was evaluated by a shell"; exit 1; }
+          got="$(docker run --rm fixture:loaded cat /greeting)"
+          [[ "$got" == "$GREETING" ]] || { echo "::error::greeting mismatch: '$got'"; exit 1; }
+          want_sha="$(printf '%s' "$SECRET_VALUE" | sha256sum | cut -d' ' -f1)"
+          [[ "$(docker run --rm fixture:loaded cat /token.sha256)" == "$want_sha" ]]
+          [[ "$(docker run --rm fixture:loaded cat /hello.txt)" == "hello from the extra build context" ]]
+          if docker run --rm fixture:loaded test -e /stage; then
+            echo "::error::target=base was ignored"; exit 1
+          fi
+          local_id="$(docker image inspect --format '{{.Id}}' fixture:loaded)"
+          echo "imageid=$IMAGEID local=$local_id"
+          [[ "$IMAGEID" =~ ^sha256:[0-9a-f]{64}$ && "$IMAGEID" == "$local_id" ]]
+
+      - name: Bad inputs are rejected with the right reason
+        run: |
+          set -euo pipefail
+          # Run the script directly so the failure message can be checked; '::' is defused when
+          # printing so the expected errors do not become annotations.
+          expect_fail() {
+            local want="$1" out; shift
+            if out="$(env "$@" docker-build-push/docker-build-push.sh 2>&1)"; then
+              echo "::error::accepted: $*"; exit 1
+            fi
+            if ! grep -qF -- "$want" <<< "$out"; then
+              printf '%s\n' "${out//::/: :}"; echo "::error::missing reason '$want' for: $*"; exit 1
+            fi
+            echo "ok: $* -> $want"
+          }
+          expect_fail "input push must be true or false, got 'yes'" IN_PUSH=yes
+          expect_fail "input load must be true or false" IN_LOAD=1
+          expect_fail "each labels line must be key=value, got 'no-equals-sign'" IN_LABELS=$'a=b\nno-equals-sign'
+          expect_fail "each labels line must be key=value, got '=v'" IN_LABELS='=v'
+          expect_fail "CSV quoting is not supported" IN_SECRETS='token="quoted"'
+          expect_fail "each line must be id=value" IN_SECRETS='id,src=/etc/passwd=x'
+          expect_fail "each line must be id=value" IN_SECRETS='no-equals-sign'
+          expect_fail "secret 'token' has an empty value" IN_SECRETS='token='
+
+      - name: Secrets skip whitespace-only lines with a warning and accept CRLF
+        id: crlf
+        uses: ./docker-build-push # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          context: docker-build-push/testdata
+          target: base
+          load: true
+          tags: fixture:crlf
+          build-args: GREETING=crlf-cache-buster
+          build-contexts: extra=docker-build-push/testdata/extra
+          secrets: "   \r\ntoken=crlf-value\r\n"
+
+      - name: Assert the CRLF secret arrived without its CR
+        run: |
+          set -euo pipefail
+          want="$(printf '%s' crlf-value | sha256sum | cut -d' ' -f1)"
+          got="$(docker run --rm fixture:crlf cat /token.sha256)"
+          [[ "$got" == "$want" ]] || { echo "::error::CRLF secret was altered (sha $got, want $want)"; exit 1; }
+          # The warning for a whitespace-only line, checked on the script directly (the empty value on
+          # the next line stops it before any build).
+          out="$(IN_SECRETS=$' \t \r\ntoken=' docker-build-push/docker-build-push.sh 2>&1 || true)"
+          echo "${out//::/: :}"
+          grep -qF "::warning::docker-build-push: secrets: skipping a whitespace-only line" <<< "$out"
+          grep -qF "secret 'token' has an empty value" <<< "$out"
+
+      - name: Secret values are taken verbatim (not trimmed)
+        uses: ./docker-build-push # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          context: docker-build-push/testdata
+          target: base
+          load: true
+          tags: fixture:spaces
+          # Secret contents are not part of BuildKit's cache key; a new build-arg forces the RUN to rerun.
+          build-args: GREETING=cache-buster
+          build-contexts: extra=docker-build-push/testdata/extra
+          secrets: "token=  padded value  "
+
+      - name: Assert the secret kept its spaces
+        run: |
+          set -euo pipefail
+          want="$(printf '%s' '  padded value  ' | sha256sum | cut -d' ' -f1)"
+          got="$(docker run --rm fixture:spaces cat /token.sha256)"
+          [[ "$got" == "$want" ]] || { echo "::error::secret was altered (sha $got, want $want)"; exit 1; }

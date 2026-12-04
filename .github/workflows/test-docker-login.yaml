@@ -1,0 +1,107 @@
+name: test-docker-login
+
+on:
+  pull_request:
+    paths: ['docker-login/**', '.github/workflows/test-docker-login.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    env:
+      # registry:2 (2.8.3), index digest.
+      REGISTRY_IMAGE: docker.io/library/registry@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+      REGISTRY: localhost:5001
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # Throwaway registry with htpasswd auth (user ci-user, password ci-throwaway-password; test-only).
+      - name: Start a local registry with htpasswd auth
+        run: |
+          set -euo pipefail
+          docker run -d --name auth-registry -p 5001:5000 \
+            -v "$PWD/docker-login/testdata/htpasswd:/auth/htpasswd:ro" \
+            -e REGISTRY_AUTH=htpasswd -e REGISTRY_AUTH_HTPASSWD_REALM=test \
+            -e REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd \
+            "$REGISTRY_IMAGE"
+          for _ in $(seq 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' "http://$REGISTRY/v2/" || true)"
+            [[ "$code" == 401 ]] && exit 0
+            sleep 1
+          done
+          docker logs auth-registry
+          echo "::error::registry did not come up"; exit 1
+
+      - name: Assert push is refused before login
+        run: |
+          set -euo pipefail
+          docker tag "$REGISTRY_IMAGE" "$REGISTRY/login-test:1"
+          if docker push "$REGISTRY/login-test:1"; then
+            echo "::error::push without login succeeded; the registry is not enforcing auth"; exit 1
+          fi
+
+      - name: Bad logins are rejected with the right reason
+        env:
+          SCRIPT: docker-login/docker-login.sh
+        run: |
+          set -euo pipefail
+          # Run the script directly so the failure message can be checked; '::' is defused when
+          # printing so the expected errors do not become annotations.
+          expect_fail() {
+            local want="$1" out; shift
+            if out="$(env "$@" "$SCRIPT" 2>&1)"; then
+              echo "::error::accepted: $*"; exit 1
+            fi
+            if ! grep -qF -- "$want" <<< "$out"; then
+              printf '%s\n' "${out//::/: :}"; echo "::error::missing reason '$want' for: $*"; exit 1
+            fi
+            echo "ok: rejected with: $want"
+          }
+          expect_fail "401 Unauthorized" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=wrong-password
+          expect_fail "password is required" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=
+          expect_fail "username is required" REGISTRY="$REGISTRY" USERNAME= PASSWORD=x
+          expect_fail "password must be a single line" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=$'ci-throwaway-password\n\n'
+          expect_fail "password must be a single line" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=$'ci-throwaway\npassword'
+          expect_fail "password must be a single line" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=$'ci-throwaway-password\r'
+          if docker push "$REGISTRY/login-test:1" 2>/dev/null; then
+            echo "::error::a rejected login still allowed a push"; exit 1
+          fi
+
+      - name: Login with the right password
+        uses: ./docker-login # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          registry: localhost:5001
+          username: ci-user
+          password: ci-throwaway-password
+
+      - name: Assert push works after login
+        run: |
+          set -euo pipefail
+          jq -e --arg r "$REGISTRY" '.auths[$r]' ~/.docker/config.json > /dev/null
+          docker push "$REGISTRY/login-test:1"
+
+      - name: One trailing newline (LF or CRLF) is dropped, as upstream's getInput trims
+        run: |
+          set -euo pipefail
+          docker logout "$REGISTRY"
+          REGISTRY="$REGISTRY" USERNAME=$'ci-user\n' PASSWORD=$'ci-throwaway-password\n' docker-login/docker-login.sh
+          docker logout "$REGISTRY"
+          REGISTRY="$REGISTRY" USERNAME=$'ci-user\r\n' PASSWORD=$'ci-throwaway-password\r\n' docker-login/docker-login.sh
+          docker push "$REGISTRY/login-test:1"
