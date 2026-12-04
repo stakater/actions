@@ -11,7 +11,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 ruby -ryaml -rdate -e '
   root, out = ARGV
-  files = Dir.glob(File.join(root, "**", "action.{yml,yaml}"), File::FNM_DOTMATCH | File::FNM_CASEFOLD)
+  files = Dir.glob(File.join(root, "**", "*"), File::FNM_DOTMATCH).select { |f| File.file?(f) && %w[action.yml action.yaml].include?(File.basename(f).downcase) }
   load_one = lambda do |f|
     docs = YAML.load_stream(File.read(f)).compact
     raise "#{docs.size} YAML documents; exactly one is allowed" if docs.size > 1

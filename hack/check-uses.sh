@@ -11,8 +11,8 @@ root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 
 ruby -ryaml -rdate -e '
   root = ARGV[0]
-  files = Dir.glob(File.join(root, ".github", "workflows", "*.{yml,yaml}"), File::FNM_CASEFOLD) +
-          Dir.glob(File.join(root, "**", "action.{yml,yaml}"), File::FNM_DOTMATCH | File::FNM_CASEFOLD)
+  files = Dir.glob(File.join(root, ".github", "workflows", "*")).select { |f| File.file?(f) && f.downcase.end_with?(".yml", ".yaml") } +
+          Dir.glob(File.join(root, "**", "*"), File::FNM_DOTMATCH).select { |f| File.file?(f) && %w[action.yml action.yaml].include?(File.basename(f).downcase) }
   load_one = lambda do |f|
     docs = YAML.load_stream(File.read(f)).compact
     raise "#{docs.size} YAML documents; exactly one is allowed" if docs.size > 1
