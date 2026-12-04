@@ -67,3 +67,25 @@ jobs:
           [[ "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$c")" == host ]]
           docker inspect --format '{{json .Args}}' "$c" | tee args.json
           jq -e 'index("--debug") != null' args.json
+
+      - name: Tag-only BuildKit images are refused with the right reason
+        env:
+          SCRIPT: setup-buildx/setup-buildx.sh
+        run: |
+          set -euo pipefail
+          expect_fail() {
+            local want="$1" out; shift
+            if out="$(env "$@" "$SCRIPT" 2>&1)"; then
+              echo "::error::accepted: $*"; exit 1
+            fi
+            if ! grep -qF -- "$want" <<< "$out"; then
+              printf '%s\n' "${out//::/: :}"; echo "::error::missing reason '$want' for: $*"; exit 1
+            fi
+            echo "ok: rejected with: $want"
+          }
+          want="BuildKit image must be pinned by digest"
+          # The tag-only images stakater/.github passes today.
+          expect_fail "$want, got 'moby/buildkit:v0.10.6'" IMAGE=moby/buildkit:v0.10.6
+          expect_fail "$want, got 'moby/buildkit:v0.9.3'" DRIVER_OPTS=image=moby/buildkit:v0.9.3
+          expect_fail "$want, got 'moby/buildkit:v0.35.1@sha256:short'" IMAGE=moby/buildkit:v0.35.1@sha256:short
+          expect_fail "no BuildKit image given" IMAGE=

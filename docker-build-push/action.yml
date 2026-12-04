@@ -30,7 +30,7 @@ inputs:
     required: false
     default: ""
   secrets:
-    description: Build secrets, one id=value per line. Mounted with RUN --mount=type=secret,id=<id>.
+    description: Build secrets, one id=value per line, value taken verbatim (no CSV quoting). Mounted with RUN --mount=type=secret,id=<id>.
     required: false
     default: ""
   target:
@@ -80,59 +80,4 @@ runs:
         IN_LOAD: ${{ inputs.load }}
       run: |
         set -euo pipefail
-
-        # Print the non-empty, whitespace-trimmed lines of $1, one per line.
-        lines() {
-          local l
-          while IFS= read -r l; do
-            l="${l#"${l%%[![:space:]]*}"}"; l="${l%"${l##*[![:space:]]}"}"
-            if [[ -n "$l" ]]; then printf '%s\n' "$l"; fi
-          done <<< "$1"
-        }
-        bool() {
-          case "$2" in
-            true|false) ;;
-            *) echo "::error::docker-build-push: input $1 must be true or false, got '$2'"; exit 1 ;;
-          esac
-        }
-        bool pull "$IN_PULL"; bool push "$IN_PUSH"; bool load "$IN_LOAD"
-
-        work="$(mktemp -d "${RUNNER_TEMP:-/tmp}/docker-build-push.XXXXXX")"
-        trap 'rm -rf "$work"' EXIT
-        meta="$work/metadata.json"
-
-        # Every value goes in as one array element: no word-splitting, no globbing, no eval.
-        args=(buildx build --metadata-file "$meta")
-        if [[ -n "$IN_FILE" ]]; then args+=(--file "$IN_FILE"); fi
-        if [[ -n "$IN_PLATFORMS" ]]; then args+=(--platform "$IN_PLATFORMS"); fi
-        if [[ -n "$IN_TARGET" ]]; then args+=(--target "$IN_TARGET"); fi
-        if [[ "$IN_PULL" == true ]]; then args+=(--pull); fi
-        if [[ "$IN_PUSH" == true ]]; then args+=(--push); fi
-        if [[ "$IN_LOAD" == true ]]; then args+=(--load); fi
-        while IFS= read -r v; do args+=(--tag "$v"); done < <(lines "${IN_TAGS//,/$'\n'}")
-        while IFS= read -r v; do args+=(--label "$v"); done < <(lines "$IN_LABELS")
-        while IFS= read -r v; do args+=(--build-arg "$v"); done < <(lines "$IN_BUILD_ARGS")
-        while IFS= read -r v; do args+=(--build-context "$v"); done < <(lines "$IN_BUILD_CONTEXTS")
-
-        n=0
-        while IFS= read -r v; do
-          id="${v%%=*}"
-          if [[ "$v" != *=* || ! "$id" =~ ^[A-Za-z0-9_.-]+$ ]]; then
-            echo "::error::docker-build-push: each secrets line must be id=value with id matching [A-Za-z0-9_.-]+"
-            exit 1
-          fi
-          val="${v#*=}"
-          if [[ -n "$val" ]]; then echo "::add-mask::$val"; fi
-          n=$((n + 1))
-          (umask 077; printf '%s' "$val" > "$work/secret-$n")
-          args+=(--secret "id=$id,src=$work/secret-$n")
-        done < <(lines "$IN_SECRETS")
-
-        args+=(-- "$IN_CONTEXT")
-        docker "${args[@]}"
-
-        {
-          echo "digest=$(jq -r '."containerimage.digest" // empty' "$meta")"
-          echo "imageid=$(jq -r '."containerimage.config.digest" // ."containerimage.digest" // empty' "$meta")"
-          echo "metadata=$(jq -c . "$meta")"
-        } >> "$GITHUB_OUTPUT"
+        "$GITHUB_ACTION_PATH/docker-build-push.sh"

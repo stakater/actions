@@ -2,7 +2,7 @@ name: setup-buildx
 description: Create, bootstrap and select a docker-container buildx builder. Replaces docker/setup-buildx-action.
 inputs:
   image:
-    description: BuildKit image for the builder. Pin it by digest. Ignored if driver-opts sets image=.
+    description: BuildKit image for the builder. Must be pinned by digest (@sha256:...). An image= line in driver-opts overrides it and must be pinned too.
     required: false
     # moby/buildkit:v0.35.1 (released 2026-11-19), index digest.
     default: docker.io/moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
@@ -30,17 +30,4 @@ runs:
         BUILDKITD_FLAGS: ${{ inputs.buildkitd-flags }}
       run: |
         set -euo pipefail
-        name="builder-$(cat /proc/sys/kernel/random/uuid)"
-        args=(buildx create --name "$name" --driver docker-container --use)
-        has_image=false
-        while IFS= read -r opt; do
-          opt="${opt#"${opt%%[![:space:]]*}"}"; opt="${opt%"${opt##*[![:space:]]}"}"
-          [[ -z "$opt" ]] && continue
-          [[ "$opt" == image=* ]] && has_image=true
-          args+=(--driver-opt "$opt")
-        done <<< "$DRIVER_OPTS"
-        if [[ "$has_image" == false ]]; then args+=(--driver-opt "image=$IMAGE"); fi
-        if [[ -n "$BUILDKITD_FLAGS" ]]; then args+=(--buildkitd-flags "$BUILDKITD_FLAGS"); fi
-        docker "${args[@]}"
-        docker buildx inspect --bootstrap "$name"
-        echo "name=$name" >> "$GITHUB_OUTPUT"
+        "$GITHUB_ACTION_PATH/setup-buildx.sh"

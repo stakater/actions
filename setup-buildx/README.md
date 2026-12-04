@@ -9,7 +9,7 @@ Own replacement for [`docker/setup-buildx-action`](https://github.com/docker/set
 
 | Input | Required | Default | Description |
 |---|---|---|---|
-| `image` | no | `moby/buildkit@sha256:baf6…0b4c` (v0.35.1) | BuildKit image. Pin it by digest. Ignored when `driver-opts` sets `image=` |
+| `image` | no | `moby/buildkit@sha256:baf6…0b4c` (v0.35.1) | BuildKit image, must end in `@sha256:<64 hex>`. An `image=` line in `driver-opts` overrides it and must be pinned too |
 | `driver-opts` | no | `""` | Extra driver options, one `key=value` per line (e.g. `network=host`) |
 | `buildkitd-flags` | no | `""` | Flags for buildkitd (e.g. `--debug`) |
 
@@ -31,9 +31,15 @@ Own replacement for [`docker/setup-buildx-action`](https://github.com/docker/set
 `sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c`, resolved with
 `docker buildx imagetools inspect moby/buildkit:v0.35.1`.
 
-Some `stakater/.github` workflows pass `driver-opts: image=moby/buildkit:v0.10.6` (or `v0.9.3`): an
-old BuildKit pinned only by tag. That still works here (`image=` in `driver-opts` wins), but drop it when
-migrating and use the pinned default.
+**Any BuildKit image not pinned by digest is refused** ("BuildKit image must be pinned by digest"),
+whether it comes from `image` or from an `image=` line in `driver-opts`. That includes the tag-only
+images some `stakater/.github` workflows pass today, `driver-opts: image=moby/buildkit:v0.10.6` and
+`image=moby/buildkit:v0.9.3`. Two reasons: a tag can be repointed to different code at any time, and
+those releases predate BuildKit v0.12.5, which fixed the January 2024 "Leaky Vessels" BuildKit CVEs
+(CVE-2024-23651, CVE-2024-23652, CVE-2024-23653). Drop that `driver-opts` line when migrating and use
+the pinned default.
+
+The logic lives in [`setup-buildx.sh`](setup-buildx.sh); `action.yml` only maps inputs to env.
 
 ## Differences from upstream
 

@@ -57,37 +57,30 @@ jobs:
             echo "::error::push without login succeeded; the registry is not enforcing auth"; exit 1
           fi
 
-      - name: Login with a wrong password (must fail)
-        id: bad
-        continue-on-error: true
-        uses: ./docker-login # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
-        with:
-          registry: localhost:5001
-          username: ci-user
-          password: wrong-password
-
-      - name: Assert wrong password failed
+      - name: Bad logins are rejected with the right reason
         env:
-          OUTCOME: ${{ steps.bad.outcome }}
+          SCRIPT: docker-login/docker-login.sh
         run: |
           set -euo pipefail
-          [[ "$OUTCOME" == failure ]] || { echo "::error::wrong password outcome: $OUTCOME"; exit 1; }
-
-      - name: Login with an empty password (must fail)
-        id: empty
-        continue-on-error: true
-        uses: ./docker-login # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
-        with:
-          registry: localhost:5001
-          username: ci-user
-          password: ""
-
-      - name: Assert empty password failed
-        env:
-          OUTCOME: ${{ steps.empty.outcome }}
-        run: |
-          set -euo pipefail
-          [[ "$OUTCOME" == failure ]] || { echo "::error::empty password outcome: $OUTCOME"; exit 1; }
+          # Run the script directly so the failure message can be checked; '::' is defused when
+          # printing so the expected errors do not become annotations.
+          expect_fail() {
+            local want="$1" out; shift
+            if out="$(env "$@" "$SCRIPT" 2>&1)"; then
+              echo "::error::accepted: $*"; exit 1
+            fi
+            if ! grep -qF -- "$want" <<< "$out"; then
+              printf '%s\n' "${out//::/: :}"; echo "::error::missing reason '$want' for: $*"; exit 1
+            fi
+            echo "ok: rejected with: $want"
+          }
+          expect_fail "401 Unauthorized" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=wrong-password
+          expect_fail "password is required" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=
+          expect_fail "username is required" REGISTRY="$REGISTRY" USERNAME= PASSWORD=x
+          expect_fail "password must be a single line" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=$'ci-throwaway-password\n'
+          if docker push "$REGISTRY/login-test:1" 2>/dev/null; then
+            echo "::error::a rejected login still allowed a push"; exit 1
+          fi
 
       - name: Login with the right password
         uses: ./docker-login # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
