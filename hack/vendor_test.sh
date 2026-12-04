@@ -33,7 +33,7 @@ out="$work/out"
 
 # happy path: only allowed files, UPSTREAM points at the dereferenced commit
 "$vendor" o/node v1.0.0 "$out/node" >/dev/null
-[ -f "$out/node/action.yml" ] && [ -f "$out/node/dist/index.js" ] && [ -f "$out/node/LICENSE" ] || fail "files missing"
+for f in action.yml dist/index.js LICENSE; do [ -f "$out/node/$f" ] || fail "$f missing"; done
 [ ! -e "$out/node/README.md" ] || fail "README.md copied"
 want="$(git -C "$work/upstream/o/node.git" rev-parse 'v1.0.0^{commit}')"
 grep -qxF "commit: $want" "$out/node/UPSTREAM" || fail "UPSTREAM commit wrong"
