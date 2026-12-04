@@ -1,0 +1,49 @@
+name: setup-helm-unittest
+description: Install a pinned, sha256-verified helm-unittest plugin into the helm already on PATH. Then run `helm unittest <charts>`.
+author: Stakater
+inputs:
+  version:
+    description: helm-unittest version, e.g. v1.3.0 (leading v optional). Must be in the checksum table below.
+    # renovate: datasource=github-releases depName=helm-unittest/helm-unittest
+    default: v1.3.0
+outputs:
+  version:
+    description: The installed helm-unittest version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: The plugin directory it was installed into.
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        v="v${VERSION#v}"
+        case "$RUNNER_OS/$RUNNER_ARCH" in
+          Linux/X64) arch=amd64 ;;
+          Linux/ARM64) arch=arm64 ;;
+          *) echo "::error::setup-helm-unittest supports linux/amd64 and linux/arm64 only, not $RUNNER_OS/$RUNNER_ARCH"; exit 1 ;;
+        esac
+        command -v helm >/dev/null || { echo "::error::helm is not on PATH; run stakater/actions/setup-helm first"; exit 1; }
+        # sha256 from the release's helm-unittest-checksum.sha
+        case "$v/$arch" in
+          v1.3.0/amd64) sha=086174ce86e866266a70d1144764a8eac7dc04b9825141df09df0900773b040a ;;
+          v1.3.0/arm64) sha=166bb056a03bd3d06bd7621157c01a3d386b17461a0a0f776311fe2670346e52 ;;
+          *) echo "::error::no checksum for helm-unittest $v linux/$arch; add its checksum to setup-helm-unittest/action.yml"; exit 1 ;;
+        esac
+        tmp="$(mktemp -d)"
+        curl -sSfL --retry 3 -o "$tmp/plugin.tgz" \
+          "https://github.com/helm-unittest/helm-unittest/releases/download/$v/helm-unittest-linux-$arch-${v#v}.tgz"
+        echo "$sha  $tmp/plugin.tgz" | sha256sum -c -
+        # Unpack straight into helm's plugin dir: `helm plugin install` would run the plugin's
+        # install hook, which downloads the binary again without our checksum.
+        dir="$(helm env HELM_PLUGINS)/unittest"
+        rm -rf "$dir"
+        mkdir -p "$dir"
+        tar -xzf "$tmp/plugin.tgz" -C "$dir"
+        rm -rf "$tmp"
+        { echo "version=$v"; echo "path=$dir"; } >> "$GITHUB_OUTPUT"
