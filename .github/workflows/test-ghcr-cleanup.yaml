@@ -43,10 +43,11 @@ jobs:
           #!/usr/bin/env bash
           set -euo pipefail
           d="$(dirname "$0")"
-          case "$*" in
+          args="$*"
+          case "$args" in
             "api users/acme") echo '{"type":"Organization"}' ;;
             "api --paginate orgs/acme/packages/container/app/versions?per_page=100") cat "$d/versions.json" ;;
-            "api --method DELETE orgs/acme/packages/container/app/versions/"*) echo "${*##*/}" >> "$RUNNER_TEMP/deleted" ;;
+            "api --method DELETE orgs/acme/packages/container/app/versions/"*) echo "${args##*/}" >> "$RUNNER_TEMP/deleted" ;;
             *) echo "unexpected gh $*" >&2; exit 1 ;;
           esac
           SH
