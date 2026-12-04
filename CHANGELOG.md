@@ -6,6 +6,10 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
+First release: the 24 actions Stakater workflows may use (ADR-002).
+
 ### Added
 - Repository method: `CLAUDE.md`, vision, method, roadmap, references, ADR-001 to
   ADR-007, planning template, verify hook and skills (DX.1, DX.2).
@@ -19,3 +23,14 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
   `check-semver-increased`, `helm-gh-pages`, `ghcr-cleanup` (A.5).
 - `setup-trivy`, `setup-cosign`, `setup-yq`, `setup-helm`, `setup-helm-unittest`,
   `setup-kind`, `setup-kubectl` (A.6).
+- `docs/releasing.md`: the release routine (R.1).
+
+Callers moving from the upstream actions: the vendored actions are newer majors than
+most Stakater workflows use today — `checkout` v7.0.1, `upload-artifact` v7.0.2,
+`download-artifact` v8.0.2, `github-script` v9.0.0 — and each README has a "Breaking
+changes for callers" section. Our own replacements implement only the inputs Stakater
+callers use; most READMEs list what is not supported, and the action's `inputs:` are
+the complete list. Non-blocking follow-ups from the reviews are in `docs/roadmap.md`.
+
+[Unreleased]: https://github.com/stakater/actions/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/stakater/actions/releases/tag/v0.1.0

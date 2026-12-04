@@ -21,7 +21,7 @@ Replaces: [`azure/setup-helm`](https://github.com/Azure/setup-helm).
 ## Usage
 
 ```yaml
-      - uses: stakater/actions/setup-helm@<commit-sha> # main
+      - uses: stakater/actions/setup-helm@<full commit sha of a release> # vX.Y.Z
         with:
           version: v3.20.2
       - run: helm lint chart/

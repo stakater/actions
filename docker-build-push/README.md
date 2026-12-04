@@ -35,10 +35,10 @@ Boolean inputs must be exactly `true` or `false`.
 ## Usage
 
 ```yaml
-- uses: stakater/actions/setup-qemu@<commit-sha> # main
-- uses: stakater/actions/setup-buildx@<commit-sha> # main
+- uses: stakater/actions/setup-qemu@<full commit sha of a release> # vX.Y.Z
+- uses: stakater/actions/setup-buildx@<full commit sha of a release> # vX.Y.Z
 - id: build
-  uses: stakater/actions/docker-build-push@<commit-sha> # main
+  uses: stakater/actions/docker-build-push@<full commit sha of a release> # vX.Y.Z
   with:
     context: .
     file: Dockerfile

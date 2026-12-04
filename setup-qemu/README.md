@@ -18,7 +18,7 @@ No outputs.
 ## Usage
 
 ```yaml
-- uses: stakater/actions/setup-qemu@<commit-sha> # main
+- uses: stakater/actions/setup-qemu@<full commit sha of a release> # vX.Y.Z
 ```
 
 ## Pinned image

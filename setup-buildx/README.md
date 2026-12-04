@@ -22,7 +22,7 @@ Own replacement for [`docker/setup-buildx-action`](https://github.com/docker/set
 ## Usage
 
 ```yaml
-- uses: stakater/actions/setup-buildx@<commit-sha> # main
+- uses: stakater/actions/setup-buildx@<full commit sha of a release> # vX.Y.Z
 ```
 
 ## Pinned image

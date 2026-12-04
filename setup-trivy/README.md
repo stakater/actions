@@ -21,7 +21,7 @@ Replaces: [`aquasecurity/trivy-action`](https://github.com/aquasecurity/trivy-ac
 ## Usage
 
 ```yaml
-      - uses: stakater/actions/setup-trivy@<commit-sha> # main
+      - uses: stakater/actions/setup-trivy@<full commit sha of a release> # vX.Y.Z
         with:
           version: v0.76.2
       - run: trivy image --exit-code 1 --severity CRITICAL,HIGH --ignore-unfixed "$IMAGE"

@@ -21,7 +21,7 @@ Replaces: [`mikefarah/yq`](https://github.com/mikefarah/yq) used as an action (`
 ## Usage
 
 ```yaml
-      - uses: stakater/actions/setup-yq@<commit-sha> # main
+      - uses: stakater/actions/setup-yq@<full commit sha of a release> # vX.Y.Z
         with:
           version: v4.54.3
       - id: chart
