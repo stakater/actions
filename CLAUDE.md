@@ -151,7 +151,8 @@ Rules:
 ```
 <name>/action.yml                 composite action (or vendored upstream action.yml + dist/)
 <name>/README.md                  inputs, outputs, what it replaces, not supported, trust model
-<name>/UPSTREAM                   vendored only: repo, tag, commit, date (written by hack/vendor.sh)
+<name>/UPSTREAM                   vendored only (written by hack/vendor.sh): repo, tag, commit, vendored
+                                  date; plus allow-young: / retag: <reason> when an override was used
 <name>/testdata/                  fixtures for its test workflow
 .github/workflows/ci.yaml         installs pinned tools, runs make verify
 .github/workflows/test-<name>.yaml  the action's tests (amd64 + arm64, negative cases)
@@ -160,7 +161,9 @@ hack/check-uses.sh                the only-local-uses guard (parses YAML)
 hack/check-strict-mode.sh         every bash run block starts with set -euo pipefail
 hack/shellcheck-actions.sh        shellcheck on composite run blocks (actionlint does not see them)
 hack/update-checksum.sh           prints the sha256 GitHub recorded for a release asset
-hack/vendor.sh                    vendors an upstream action at a tag (7-day cooldown, reproducible)
+hack/vendor.sh                    vendors an upstream action at a tag (7-day release cooldown,
+                                  reproducible; needs git, ruby, and an authenticated gh)
+hack/verify-vendored.sh           CI gate: every node action vendored, byte-equal to upstream, cooldown
 hack/verify-hook.sh               the Claude Code verify hook
 hack/*_test.sh                    tests for the hack scripts
 Makefile                          make verify
