@@ -18,12 +18,27 @@ The upstream actions' documented behaviour (semver-tag follows github-tag-action
 slack-notify, repository-dispatch, create-pull-request, semver-tag,
 check-semver-increased, helm-gh-pages, ghcr-cleanup; each `<name>/<name>.sh` +
 README listing unsupported inputs. Tokens go in headers, never URLs; the Slack webhook
-reaches curl through a config on stdin.
+reaches curl through a config on stdin. Every boolean accepts exactly `true`/`false`
+(helm's `linting`: `on`/`off`); `dry-run` has no side effects anywhere.
+**create-pull-request** refuses a head branch equal to the base, the default branch or a
+protected one (fails closed if protection cannot be read); every fetch and push URL git
+will really use (after `insteadOf`, `pushInsteadOf`, `pushurl`) must be exactly
+`https://github.com/<github.repository>`; credentials are never printed; pushes use
+`--force-with-lease`. **ghcr-cleanup** has no owner/package defaults; validates every
+entry before any API call; reads every manifest it needs before deleting anything and
+aborts on any failed read; keeps children and platform manifests that a kept tagged
+image references; deletes each version once, leaves first (cosign artifacts, children,
+tagged indexes) so an interrupted run converges on re-run; lists what remains on
+failure. **check-semver-increased** compares under `LC_ALL=C` with arbitrary-length
+numbers.
 
 ## Checks (red first)
-Local fakes only: an HTTP listener for Slack, bare git remotes, a fake `gh`/`curl` on
-PATH; failure cases (bad JSON, JS-style payload, invalid versions, a tag shared by
-other tags) fail for their reason.
+Local fakes only: an HTTP listener for Slack, bare git remotes, a fake `gh`/`curl`/`git`
+on PATH (the git fake reroutes only the push to `origin`, so the URL checks see the
+real config). Negative cases grep their reason: bad JSON, JS-style payload, invalid
+versions and booleans, base/default/protected/unverifiable branches, each redirected
+origin route, failed manifest reads, a failed DELETE (remaining plan listed), shared
+children, pagination.
 
 ## Human steps and outward-facing actions
 First real `ghcr-cleanup` use runs with `dry-run`.

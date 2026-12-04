@@ -14,14 +14,16 @@ Stories are the unit of delivery. Each one must serve `docs/vision.md`.
 
 ## Phase 0 — method, decisions and the first actions
 
-**Story DX.1 — the method and the decisions are written down** 🔨 *(approved by the owner 2026-12-04: "follow the same strategy as kube-ward and other repos"; PR #1; planning: [dx1-method](planning/dx1-method.md))*
+**Story DX.1 — the method and the decisions are written down** ✅ *(merged #1 (1dc7b72), #7 (26741d1), after two independent reviews; approved by the owner 2026-12-04: "follow the same strategy as kube-ward and other repos"; PR #1; planning: [dx1-method](planning/dx1-method.md))*
 *As a maintainer or a cold agent session, I want the method, vision, roadmap and ADRs
 in the repo, so that nobody builds from unreviewed decisions or chat history.*
 - **Done:** `CLAUDE.md`, `docs/method.md`, `docs/vision.md`, this roadmap,
   `docs/references.md`, `docs/planning/TEMPLATE.md` and ADR-001 to ADR-007 are on
   `main`; the owner has approved the vision and accepted or revised each ADR.
+  ⚠️ Open: the vision is still 📝 Draft and ADR-001 to ADR-007 are still Proposed,
+  although A.1–A.6 implement them. Accepting them is the owner's decision.
 
-**Story DX.2 — `make verify` is the definition of done, locally and in CI** 🔨 *(approved 2026-12-04 with DX.1; PR #1; planning: [dx1-method](planning/dx1-method.md))*
+**Story DX.2 — `make verify` is the definition of done, locally and in CI** ✅ *(merged #1 (1dc7b72), #7 (26741d1), after two independent reviews; approved 2026-12-04 with DX.1; PR #1; planning: [dx1-method](planning/dx1-method.md))*
 *As a contributor, I want one command that runs every check, the same in CI, and runs
 after every agent edit, so that "done but unverified" cannot happen.*
 - **Done:** `make verify` runs actionlint, zizmor (medium+), shellcheck on scripts and
@@ -31,27 +33,27 @@ after every agent edit, so that "done but unverified" cannot happen.*
   shellcheck-actions, verify-hook) has a test showing it fails on bad input for the
   stated reason.
 
-**Story A.1 — the repository checks itself** 🔨 *(approved 2026-12-04: "go fill it"; PR #1; planning: [a1-foundation](planning/a1-foundation.md))*
+**Story A.1 — the repository checks itself** ✅ *(merged #1 (1dc7b72), after two independent reviews; approved 2026-12-04: "go fill it"; PR #1; planning: [a1-foundation](planning/a1-foundation.md))*
 *As the owner, I want CI that rejects any third-party `uses:` and any insecure workflow
 pattern in this repo, so that the repo meets the rule it enforces on others.*
 - **Done:** `ci.yaml` installs actionlint, zizmor and shellcheck by pinned checksum
   and runs `make verify` on every PR and push to `main`; the guard's self-test shows it
   rejects `actions/checkout@v5`; Renovate config with a 7-day minimum release age.
 
-**Story A.2 — vendored GitHub actions** 🔨 *(approved 2026-12-04; PR #2; planning: [a2-vendored](planning/a2-vendored.md))*
+**Story A.2 — vendored GitHub actions** ✅ *(merged #2 (d9cde1c), after two independent reviews; approved 2026-12-04; PR #2; planning: [a2-vendored](planning/a2-vendored.md))*
 *As a workflow author, I want checkout, upload/download-artifact and github-script from
 our repo, exactly equal to upstream, so that the actions needing GitHub's runtime API
 are reviewed code we own.*
 - **Done:** the four are vendored by `hack/vendor.sh` with `UPSTREAM` files; CI proves
   the vendored files equal upstream at the recorded commit; each has a working test.
 
-**Story A.3 — Go toolchain** 🔨 *(approved 2026-12-04; PR #3; planning: [a3-go](planning/a3-go.md))*
+**Story A.3 — Go toolchain** ✅ *(merged #3 (1ac7856), after two independent reviews; approved 2026-12-04; PR #3; planning: [a3-go](planning/a3-go.md))*
 *As a Go project, I want `setup-go` and `setup-goreleaser` that verify what they
 download and never cache, so that the toolchain building our binaries is trusted.*
 - **Done:** both pass their tests on amd64 and arm64, including a bogus version and a
   wrong checksum failing for that reason; `GOTOOLCHAIN=local` is set.
 
-**Story A.4 — container builds** 🔨 *(approved 2026-12-04; PR #4; planning: [a4-docker](planning/a4-docker.md))*
+**Story A.4 — container builds** ✅ *(merged #4 (35acdcb), after two independent reviews; approved 2026-12-04; PR #4; planning: [a4-docker](planning/a4-docker.md))*
 *As a workflow that builds images, I want login, QEMU, buildx and build-push from our
 repo with images pinned by digest and no cache inputs, so that our image builds run
 only reviewed code.*
@@ -59,14 +61,14 @@ only reviewed code.*
   `digest` output matches the registry; shell metacharacters in build-args reach the
   build unchanged; login with a wrong password fails.
 
-**Story A.5 — GitHub and notification glue** 🔨 *(approved 2026-12-04; PR #5; planning: [a5-glue](planning/a5-glue.md))*
+**Story A.5 — GitHub and notification glue** ✅ *(merged #5 (cf32d1f), after two independent reviews; approved 2026-12-04; PR #5; planning: [a5-glue](planning/a5-glue.md))*
 *As a workflow author, I want our own slack-notify, repository-dispatch,
 create-pull-request, semver-tag, check-semver-increased, helm-gh-pages and
 ghcr-cleanup, so that no third-party code handles our tokens and webhooks.*
 - **Done:** each supports exactly what callers use (listed in its README) and passes
   its tests against local fakes; `ghcr-cleanup` has a `dry-run`.
 
-**Story A.6 — tool installers** 🔨 *(approved 2026-12-04; PR #6; planning: [a6-installers](planning/a6-installers.md))*
+**Story A.6 — tool installers** ✅ *(merged #6 (d055f3d), after two independent reviews; approved 2026-12-04; PR #6; planning: [a6-installers](planning/a6-installers.md))*
 *As a workflow author, I want trivy, cosign, yq, helm, helm-unittest, kind and kubectl
 installed by pinned checksum (and signature where published), so that no unverified
 binary runs in our CI.*
@@ -105,8 +107,35 @@ harden-runner, which is third-party and conflicts with ADR-002.
 no known advisory and is not overdue for an update, and that callers pin a current
 release, so that "verified" stays true after merge.*
 
+## Follow-ups from the reviews (📝 Draft, none blocking)
+
+Each PR had two or more independent adversarial reviews; blockers were fixed before
+merge. What the reviewers left as non-blocking:
+
+- **setup-goreleaser:** no regression test that the cosign certificate identity is
+  enforced (only the signature content is tested); its test hardcodes the default
+  version, so a Renovate bump must edit the test too.
+- **setup-trivy, setup-yq:** the artifact sha mismatch *after* the signed-file check has
+  no negative test (needs a fake download server). Re-add trivy v0.77.0 on or after
+  2026-12-08 (`/bump-tool`).
+- **setup-kubectl:** relies on cosign's deprecated `--certificate`/`--signature`; a
+  cosign bump may break it (fails closed).
+- **setup-helm-unittest:** README says "the first HELM_PLUGINS entry is used, as helm
+  does"; helm itself does not split the list. Fix the wording.
+- **docker-build-push:** the private-repository provenance path (`mode=min`) is untested
+  (this repository is public).
+- **create-pull-request:** when a URL is refused only for carrying credentials, the
+  redacted message looks like a match; say "(credentials in URL)". No CI test for the
+  redaction. The token-as-header path is untested against a real git server.
+- **ghcr-cleanup:** never run against real GHCR. Its first real use (reloader-enterprise
+  unpublish) starts with `dry-run: true`, with `owner`/`package` set explicitly.
+- **vendor.sh:** the `vendored:` date in UPSTREAM is not verified (metadata only).
+- **Renovate:** the config has not been run through `renovate-config-validator` or seen
+  opening a PR.
+
 ## Human steps (not stories; owner actions)
 
+- Accept (or revise) ADR-001 to ADR-007 and approve the vision.
 - CODEOWNERS team for this repository (branch protection requires code-owner review).
 - Private vulnerability reporting on (SECURITY.md links to it).
 - Org-level allow-list "only `stakater/*` actions" in both organisations (SA-9822),

@@ -15,11 +15,17 @@ ADR-004 (images by digest), ADR-005 (no `cache-from`/`cache-to`), invariant 6 (s
 docker buildx `--metadata-file` (upstream build-push-action reads the same file).
 
 ## Design
-`docker-login` (stdin password, masked; no logout step in a composite);
-`setup-qemu` (tonistiigi/binfmt pinned by digest); `setup-buildx` (docker-container
-driver, moby/buildkit pinned by digest, `driver-opts`, `buildkitd-flags`);
-`docker-build-push` (inputs callers use, each list item one array element — no word
-splitting; secrets to 0600 temp files; outputs digest, imageid, metadata).
+Logic in `<name>/<name>.sh`, `action.yml` maps inputs to env. `docker-login`: password
+on stdin, masked, single line (one trailing newline trimmed, as upstream). `setup-qemu`:
+tonistiigi/binfmt pinned by digest. `setup-buildx`: docker-container driver; **the
+BuildKit image must be pinned by digest from every route** — the `image` input and any
+`image` field in `driver-opts`, parsed the way buildx does (comma-separated fields,
+case-insensitive keys, quotes refused, at most one image), so the tag-only
+`moby/buildkit:v0.10.6` some callers pass is refused. `docker-build-push`: every value
+passed as `--flag=value`, list items one argument each; secrets verbatim to 0600 temp
+files (no quotes, CRLF and whitespace-only lines handled as upstream); labels need
+`key=`; provenance default as upstream (`mode=max` + builder-id for public
+repositories, `mode=min` otherwise); outputs digest, imageid, metadata.
 
 ## Checks (red first)
 amd64 + arm64: foreign-arch containers run under QEMU; builder runs the pinned BuildKit;
