@@ -1,0 +1,99 @@
+name: test-helm-gh-pages
+
+on:
+  pull_request:
+    paths: ['helm-gh-pages/**', '.github/workflows/test-helm-gh-pages.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # helm comes from the runner image. The pages repo is a local bare repository that
+      # https://github.com/acme/charts.git is rewritten to, so nothing leaves the runner.
+      - name: Create a pages repository and a chart fixture
+        run: |
+          set -euo pipefail
+          helm version --short
+          pages="$RUNNER_TEMP/pages.git"
+          git init -q --bare -b gh-pages "$pages"
+          git config --global url."file://${pages}".insteadOf https://github.com/acme/charts.git
+          seed="$RUNNER_TEMP/seed"
+          git clone -q "$pages" "$seed"
+          git -C "$seed" checkout -q -b gh-pages
+          mkdir "$seed/docs" && echo site > "$seed/docs/README.md"
+          git -C "$seed" add . && git -C "$seed" -c user.name=t -c user.email=t@t commit -q -m init
+          git -C "$seed" push -q origin gh-pages
+          charts="$RUNNER_TEMP/charts"
+          mkdir -p "$charts/demo/templates" "$charts/not-a-chart"
+          printf 'apiVersion: v2\nname: demo\nversion: 1.2.3\n' > "$charts/demo/Chart.yaml"
+          printf 'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: demo\n' > "$charts/demo/templates/cm.yaml"
+          echo "CHARTS=$charts/" >> "$GITHUB_ENV"
+
+      - name: Publish 1.2.3 (no index yet)
+        uses: ./helm-gh-pages
+        with: &publish
+          token: not-used
+          owner: acme
+          repository: charts
+          branch: gh-pages
+          target_dir: docs
+          charts_dir: ${{ env.CHARTS }}
+          charts_url: https://charts.example.com
+          linting: "on"
+          commit_username: stakater-user
+          commit_email: stakater@example.com
+
+      - name: Bump the chart
+        run: |
+          set -euo pipefail
+          sed -i 's/1.2.3/1.2.4/' "$CHARTS/demo/Chart.yaml"
+      - name: Publish 1.2.4 (merges into the index)
+        uses: ./helm-gh-pages
+        with: *publish
+
+      - name: Assert
+        run: |
+          set -euo pipefail
+          pages="$RUNNER_TEMP/pages.git"
+          git -C "$pages" log --format='%an <%ae> %s' gh-pages
+          test "$(git -C "$pages" log -1 --format='%an <%ae> %s' gh-pages)" = "stakater-user <stakater@example.com> Publish demo-1.2.4.tgz"
+          test "$(git -C "$pages" ls-tree --name-only gh-pages docs/ | sort | tr '\n' ' ')" = 'docs/README.md docs/demo-1.2.3.tgz docs/demo-1.2.4.tgz docs/index.yaml '
+          git -C "$pages" show gh-pages:docs/index.yaml > "$RUNNER_TEMP/index.yaml"
+          cat "$RUNNER_TEMP/index.yaml"
+          grep -q 'https://charts.example.com/demo-1.2.3.tgz' "$RUNNER_TEMP/index.yaml"
+          grep -q 'https://charts.example.com/demo-1.2.4.tgz' "$RUNNER_TEMP/index.yaml"
+
+      - name: Rejections name their reason and push nothing
+        run: |
+          set -euo pipefail
+          before=$(git -C "$RUNNER_TEMP/pages.git" rev-parse gh-pages)
+          fails() { # reason, then TARGET_DIR LINTING BRANCH
+            local out="$RUNNER_TEMP/out"
+            if TOKEN=x CHARTS_DIR="$CHARTS" CHARTS_URL="" OWNER=acme REPOSITORY=charts TARGET_DIR="$2" LINTING="$3" BRANCH="$4" \
+              COMMIT_USERNAME=t COMMIT_EMAIL=t@t ./helm-gh-pages/helm-gh-pages.sh > "$out" 2>&1; then
+              echo "expected failure: $1"; cat "$out"; exit 1
+            fi
+            grep -qF -- "$1" "$out" || { echo "missing reason: $1"; cat "$out"; exit 1; }
+            echo "ok: $1"
+          }
+          fails "input target_dir must be a relative path without '..', got '../x'" ../x on gh-pages
+          fails "input target_dir must be a relative path without '..', got 'docs/../../x'" docs/../../x on gh-pages
+          fails "input target_dir must be a relative path without '..', got '/tmp'" /tmp on gh-pages
+          fails "input linting must be on or off, got 'yes'" docs yes gh-pages
+          fails "input branch 'a..b' is not a valid branch name" docs on a..b
+          test "$(git -C "$RUNNER_TEMP/pages.git" rev-parse gh-pages)" = "$before"

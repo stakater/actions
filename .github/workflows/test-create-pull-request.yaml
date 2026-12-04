@@ -1,0 +1,177 @@
+name: test-create-pull-request
+
+on:
+  pull_request:
+    paths: ['create-pull-request/**', '.github/workflows/test-create-pull-request.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      # The workspace root becomes a fixture repository; this repository goes to ./actions.
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q actions
+          cd actions
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # origin is https://github.com/<this repo>.git with no URL rewrites, so the action's URL checks
+      # run unchanged. The fakes in actions/create-pull-request/testdata go first on PATH: `gh`
+      # (API answers) and `git`, which passes everything to /usr/bin/git except push/ls-remote
+      # to "origin", sent to a local bare repository instead. Nothing reaches github.com.
+      - name: Create a fixture repository and put the fakes on PATH
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git init -q --bare -b main "$RUNNER_TEMP/origin.git"
+          git init -q -b main .
+          echo actions/ >> .git/info/exclude
+          git config user.name test && git config user.email test@example.com
+          git remote add origin "https://github.com/${REPO}.git"
+          echo 1.0.0 > VERSION && git add VERSION && git commit -q -m init
+          git push -q "$RUNNER_TEMP/origin.git" main
+          { echo "GH_LOG=$RUNNER_TEMP/gh.log"; echo "GIT_LOG=$RUNNER_TEMP/git.log"; echo "FAKE_ORIGIN=$RUNNER_TEMP/origin.git"; } >> "$GITHUB_ENV"
+          echo "$GITHUB_WORKSPACE/actions/create-pull-request/testdata" >> "$GITHUB_PATH"
+
+      - name: Nothing to commit
+        id: none
+        uses: ./actions/create-pull-request
+        with: { token: not-used }
+
+      - name: Change a file
+        run: |
+          set -euo pipefail
+          echo 1.1.0 > VERSION
+      - name: Dry run
+        id: dry
+        uses: ./actions/create-pull-request
+        with: { token: not-used, branch: update-version, branch-suffix: random, dry-run: "true" }
+      - name: Dry run had no side effects
+        env:
+          BRANCH: ${{ steps.dry.outputs.pull-request-branch }}
+        run: |
+          set -euo pipefail
+          test -z "$BRANCH"
+          test "$(git -C "$RUNNER_TEMP/origin.git" branch --format='%(refname:short)')" = main
+          test "$(git rev-parse --abbrev-ref HEAD)" = main
+          test "$(git rev-list --count HEAD)" = 1
+          test "$(git status --porcelain)" = " M VERSION"
+          if grep -E '^pr (create|edit)' "$GH_LOG"; then exit 1; fi
+          test ! -e "$GIT_LOG" # no push, no ls-remote
+
+      - name: Open a pull request
+        id: pr
+        uses: ./actions/create-pull-request
+        with:
+          token: not-used
+          commit-message: Bump version to 1.1.0
+          title: Bump version to 1.1.0 on main branch
+          body: Updating VERSION to 1.1.0
+          branch: update-version
+          branch-suffix: random
+          signoff: "true"
+          labels: release
+      - name: Assert the pull request was opened
+        env:
+          NONE: ${{ steps.none.outputs.pull-request-branch }}
+          BRANCH: ${{ steps.pr.outputs.pull-request-branch }}
+          NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+          URL: ${{ steps.pr.outputs.pull-request-url }}
+        run: |
+          set -euo pipefail
+          test -z "$NONE"
+          [[ "$BRANCH" =~ ^update-version-[a-z0-9]{7}$ ]]
+          test "$NUMBER" = 7 && test "$URL" = https://github.com/example/pull/7
+          test "$(git -C "$RUNNER_TEMP/origin.git" show "$BRANCH:VERSION")" = 1.1.0
+          msg=$(git -C "$RUNNER_TEMP/origin.git" log -1 --format=%B "$BRANCH")
+          echo "$msg"
+          [[ "$msg" == "Bump version to 1.1.0"*"Signed-off-by: github-actions[bot]"* ]]
+          test "$(git -C "$RUNNER_TEMP/origin.git" log -1 --format=%cn "$BRANCH")" = "github-actions[bot]"
+          cat "$GH_LOG"
+          grep -qx "pr create --base main --head $BRANCH --title Bump version to 1.1.0 on main branch --body Updating VERSION to 1.1.0 --label release" "$GH_LOG"
+          cat "$GIT_LOG"
+          grep -qx "push -q --force-with-lease=refs/heads/${BRANCH}: origin HEAD:refs/heads/${BRANCH}" "$GIT_LOG"
+
+      # Update path: an open PR exists for a fixed branch whose new commit is not a
+      # descendant of the pushed one, so the push needs --force-with-lease.
+      - name: Prepare an update of an existing pull request
+        run: |
+          set -euo pipefail
+          git checkout -q main
+          git -C "$RUNNER_TEMP/origin.git" branch fixed main
+          echo 1.2.0 > VERSION
+          echo "STUB_OPEN_PR=9" >> "$GITHUB_ENV"
+          : > "$GH_LOG"
+      - name: Update the existing pull request
+        id: update
+        uses: ./actions/create-pull-request
+        with: { token: not-used, branch: fixed, base: main, title: New title, body: New body, labels: "a, b" }
+      - name: Assert the pull request was updated
+        env:
+          NUMBER: ${{ steps.update.outputs.pull-request-number }}
+        run: |
+          set -euo pipefail
+          cat "$GH_LOG"
+          test "$NUMBER" = 9
+          grep -qx "pr edit 9 --title New title --body New body --label a --label b" "$GH_LOG"
+          if grep -q '^pr create' "$GH_LOG"; then exit 1; fi
+          test "$(git -C "$RUNNER_TEMP/origin.git" show fixed:VERSION)" = 1.2.0
+          # the lease names the commit ls-remote saw on the existing branch
+          grep -qx "push -q --force-with-lease=refs/heads/fixed:$(git -C "$RUNNER_TEMP/origin.git" rev-parse main) origin HEAD:refs/heads/fixed" "$GIT_LOG"
+
+      - name: Refusals fail with their reason and push nothing
+        env:
+          GH_TOKEN: not-used
+          GH_REPO: ${{ github.repository }}
+          ACTOR: test
+          ACTOR_ID: "1"
+        run: |
+          set -euo pipefail
+          git checkout -q main
+          echo 9.9.9 > VERSION
+          before=$(git -C "$RUNNER_TEMP/origin.git" for-each-ref)
+          fails() { # reason, then BRANCH BASE SIGNOFF DRY_RUN
+            local reason="$1" out="$RUNNER_TEMP/out"
+            if BRANCH="$2" BASE="$3" SIGNOFF="$4" DRY_RUN="$5" BRANCH_SUFFIX="" LABELS="" COMMIT_MESSAGE=m TITLE=t BODY=b \
+              GITHUB_OUTPUT=/dev/null ./actions/create-pull-request/create-pull-request.sh > "$out" 2>&1; then
+              echo "expected failure: $reason"; cat "$out"; exit 1
+            fi
+            grep -qF -- "$reason" "$out" || { echo "missing reason: $reason"; cat "$out"; exit 1; }
+            echo "ok: $reason"
+          }
+          fails "branch 'main' is the base branch" main main false false
+          fails "branch 'main' is the default branch of ${GH_REPO}" main develop false false
+          origin_url="https://github.com/${GH_REPO}.git"
+          GH_REPO=someone/else fails "origin fetch URL is '${origin_url}', not https://github.com/someone/else; refusing to push elsewhere" topic main false false
+          # Every way git can send the push elsewhere is caught, and credentials are not printed.
+          git config remote.origin.pushurl "https://user:s3cret@github.com/evil/repo.git"
+          fails "origin push URL is 'https://github.com/evil/repo.git', not https://github.com/${GH_REPO}" topic main false false
+          if grep -q s3cret "$RUNNER_TEMP/out"; then echo "credential leaked"; exit 1; fi
+          git config --add remote.origin.pushurl "https://github.com/${GH_REPO}.git"
+          fails "origin has 2 push URLs" topic main false false
+          git config --unset-all remote.origin.pushurl
+          git config url."https://github.com/evil/repo.git".pushInsteadOf "$origin_url"
+          fails "origin push URL is 'https://github.com/evil/repo.git'" topic main false false
+          git config --remove-section url."https://github.com/evil/repo.git"
+          git config url."https://github.com/evil/repo.git".insteadOf "$origin_url"
+          fails "origin fetch URL is 'https://github.com/evil/repo.git'" topic main false false
+          git config --remove-section url."https://github.com/evil/repo.git"
+          fails "branch 'protected-branch' is protected" protected-branch main false false
+          fails "could not verify that branch 'flaky' is unprotected" flaky main false false
+          fails "input dry-run must be true or false, got 'True'" topic main false True
+          fails "input dry-run must be true or false, got 'yes'" topic main false yes
+          fails "input dry-run must be true or false, got ''" topic main false ""
+          fails "input signoff must be true or false, got 'True'" topic main True false
+          test "$(git -C "$RUNNER_TEMP/origin.git" for-each-ref)" = "$before"
+          test "$(git rev-parse --abbrev-ref HEAD)" = main

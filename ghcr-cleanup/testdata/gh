@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Test stub for gh: serves the package fixtures (two pages, as `gh api --paginate` prints
+# one JSON array per page) and records DELETE calls in $DELETED_LOG. DELETE of version
+# $GH_FAIL_DELETE fails with HTTP 500.
+# shellcheck shell=bash
+set -euo pipefail
+d="$(dirname "$0")"
+args="$*"
+case "$args" in
+  "api users/acme") echo '{"type":"Organization"}' ;;
+  "api --paginate orgs/acme/packages/container/app/versions?per_page=100")
+    cat "$d/versions-page1.json" "$d/versions-page2.json" ;;
+  "api --method DELETE orgs/acme/packages/container/app/versions/${GH_FAIL_DELETE:-none}")
+    echo "gh: Server Error (HTTP 500)" >&2; exit 1 ;;
+  "api --method DELETE orgs/acme/packages/container/app/versions/"*) echo "${args##*/}" >> "${DELETED_LOG:?}" ;;
+  *) echo "gh stub: unexpected call: gh $args" >&2; exit 1 ;;
+esac

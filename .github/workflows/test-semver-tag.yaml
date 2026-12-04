@@ -1,0 +1,136 @@
+name: test-semver-tag
+
+on:
+  pull_request:
+    paths: ['semver-tag/**', '.github/workflows/test-semver-tag.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      # The workspace root becomes a fixture repository; this repository goes to ./actions.
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q actions
+          cd actions
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Create a fixture repository with tags
+        run: |
+          set -euo pipefail
+          git init -q --bare -b main "$RUNNER_TEMP/origin.git"
+          git init -q -b main .
+          echo actions/ >> .git/info/exclude
+          git config user.name test && git config user.email test@example.com
+          git remote add origin "$RUNNER_TEMP/origin.git"
+          git commit -q --allow-empty -m init
+          git tag 1.2.3 && git tag 1.10.0 && git tag merge-12 && git tag v1.9.0
+          git commit -q --allow-empty -m "feat: something"
+          git push -q origin main --tags
+
+      - name: Default bump patch
+        id: patch
+        uses: ./actions/semver-tag
+        with: { default-bump: patch, dry-run: "true" }
+      - name: Default bump minor
+        id: minor
+        uses: ./actions/semver-tag
+        with: { dry-run: "true" }
+      - name: With v prefix
+        id: withv
+        uses: ./actions/semver-tag
+        with: { default-bump: patch, with-v: "true", dry-run: "true" }
+      - name: Custom tag
+        id: custom
+        uses: ./actions/semver-tag
+        with: { custom-tag: chart-v1.0.0, dry-run: "true" }
+
+      - name: Commit with a major marker
+        run: |
+          set -euo pipefail
+          git commit -q --allow-empty -m "breaking #major"
+      - name: Major marker wins over default bump
+        id: major
+        uses: ./actions/semver-tag
+        with: { default-bump: patch, dry-run: "true" }
+
+      - name: Tag HEAD, then nothing has changed
+        run: |
+          set -euo pipefail
+          git tag 2.0.0 && git push -q origin 2.0.0
+      - name: No new commits
+        id: same
+        uses: ./actions/semver-tag
+        with: { default-bump: patch }
+
+      - name: Replace gh with a recorder
+        run: |
+          set -euo pipefail
+          git commit -q --allow-empty -m "fix: more"
+          mkdir -p "$RUNNER_TEMP/stub"
+          cat > "$RUNNER_TEMP/stub/gh" <<'SH'
+          #!/usr/bin/env bash
+          echo "$*" >> "$RUNNER_TEMP/gh-args"
+          SH
+          chmod +x "$RUNNER_TEMP/stub/gh"
+          echo "$RUNNER_TEMP/stub" >> "$GITHUB_PATH"
+      - name: Create the tag (through the recorder)
+        id: push
+        uses: ./actions/semver-tag
+        with: { default-bump: patch, token: not-used }
+
+      - name: Assert
+        env:
+          PATCH: ${{ steps.patch.outputs.new_tag }}
+          PATCH_OLD: ${{ steps.patch.outputs.old_tag }}
+          MINOR: ${{ steps.minor.outputs.new_tag }}
+          WITHV: ${{ steps.withv.outputs.new_tag }}
+          CUSTOM: ${{ steps.custom.outputs.new_tag }}
+          MAJOR: ${{ steps.major.outputs.new_tag }}
+          SAME: ${{ steps.same.outputs.new_tag }}
+          PUSHED: ${{ steps.push.outputs.new_tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          check() { echo "$1: got '$2' want '$3'"; test "$2" = "$3"; }
+          check patch "$PATCH" 1.10.1
+          check patch-old "$PATCH_OLD" 1.10.0
+          check minor "$MINOR" 1.11.0
+          # with-v matches v-tags first in version order, as upstream does
+          check with-v "$WITHV" v1.9.1
+          check custom "$CUSTOM" chart-v1.0.0
+          check major "$MAJOR" 2.0.0
+          check same "$SAME" 2.0.0
+          check pushed "$PUSHED" 2.0.1
+          cat "$RUNNER_TEMP/gh-args"
+          check gh-call "$(cat "$RUNNER_TEMP/gh-args")" "api --method POST repos/${REPO}/git/refs -f ref=refs/tags/2.0.1 -f sha=$(git rev-parse HEAD)"
+
+      - name: Rejections name their reason and create nothing
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/gh-args"
+          fails() { # reason, then WITH_V DRY_RUN CUSTOM_TAG
+            local out="$RUNNER_TEMP/out"
+            if GH_TOKEN=x DEFAULT_BUMP=patch WITH_V="$2" DRY_RUN="$3" CUSTOM_TAG="$4" GITHUB_OUTPUT=/dev/null \
+              ./actions/semver-tag/semver-tag.sh > "$out" 2>&1; then
+              echo "expected failure: $1"; cat "$out"; exit 1
+            fi
+            grep -qF -- "$1" "$out" || { echo "missing reason: $1"; cat "$out"; exit 1; }
+            echo "ok: $1"
+          }
+          fails "input with-v must be true or false, got 'True'" True false ""
+          fails "input dry-run must be true or false, got 'yes'" false yes ""
+          fails "input dry-run must be true or false, got ''" false "" ""
+          fails "input custom-tag 'bad tag' is not a valid tag name" false false "bad tag"
+          fails "input custom-tag 'a..b' is not a valid tag name" false false "a..b"
+          test ! -s "$RUNNER_TEMP/gh-args"

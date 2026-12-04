@@ -1,0 +1,61 @@
+name: helm-gh-pages
+description: Package Helm charts and publish them with a merged index.yaml to a GitHub Pages branch (replaces stefanprodan/helm-gh-pages). Needs helm on PATH.
+inputs:
+  token:
+    description: Token with contents write on the pages repository.
+    required: true
+  charts_dir:
+    description: Directory whose immediate subdirectories containing Chart.yaml are packaged.
+    required: false
+    default: charts
+  charts_url:
+    description: Base URL of the chart repository written into index.yaml. Defaults to https://<owner>.github.io/<repository>.
+    required: false
+    default: ""
+  owner:
+    description: Owner of the pages repository.
+    required: false
+    default: ${{ github.repository_owner }}
+  repository:
+    description: Name of the pages repository.
+    required: false
+    default: ${{ github.event.repository.name }}
+  branch:
+    description: Branch of the pages repository to publish to.
+    required: false
+    default: gh-pages
+  target_dir:
+    description: Directory in the pages branch for the packages and index.yaml.
+    required: false
+    default: "."
+  linting:
+    description: "off to skip helm lint."
+    required: false
+    default: "on"
+  commit_username:
+    description: Commit author name.
+    required: false
+    default: ${{ github.actor }}
+  commit_email:
+    description: Commit author email.
+    required: false
+    default: ${{ github.actor }}@users.noreply.github.com
+runs:
+  using: composite
+  steps:
+    - name: Package and publish charts
+      shell: bash
+      env:
+        TOKEN: ${{ inputs.token }}
+        CHARTS_DIR: ${{ inputs.charts_dir }}
+        CHARTS_URL: ${{ inputs.charts_url }}
+        OWNER: ${{ inputs.owner }}
+        REPOSITORY: ${{ inputs.repository }}
+        BRANCH: ${{ inputs.branch }}
+        TARGET_DIR: ${{ inputs.target_dir }}
+        LINTING: ${{ inputs.linting }}
+        COMMIT_USERNAME: ${{ inputs.commit_username }}
+        COMMIT_EMAIL: ${{ inputs.commit_email }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/helm-gh-pages.sh"

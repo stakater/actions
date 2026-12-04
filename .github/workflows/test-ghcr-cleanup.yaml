@@ -1,0 +1,63 @@
+name: test-ghcr-cleanup
+
+on:
+  pull_request:
+    paths: ['ghcr-cleanup/**', '.github/workflows/test-ghcr-cleanup.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # gh and curl are stubs serving a two-page package fixture (ghcr-cleanup/testdata), so the
+      # real planning and delete logic runs without touching GHCR.
+      - name: Every case against the fixtures (kept children, cosign, refusals with reasons)
+        run: |
+          set -euo pipefail
+          ghcr-cleanup/testdata/test.sh
+
+      - name: Put the stubs on PATH for the action runs
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/ghcr-cleanup/testdata" >> "$GITHUB_PATH"
+          echo "DELETED_LOG=$RUNNER_TEMP/deleted" >> "$GITHUB_ENV"
+          : > "$RUNNER_TEMP/deleted"
+
+      - name: Dry run through the action
+        uses: ./ghcr-cleanup
+        with: { token: test-token, delete-tags: "ghcr.io/acme/app:v1.0.0", dry-run: "true" }
+      - name: Dry run deleted nothing
+        run: |
+          set -euo pipefail
+          test ! -s "$RUNNER_TEMP/deleted"
+
+      - name: Delete through the action
+        uses: ./ghcr-cleanup
+        with: { token: test-token, delete-tags: "ghcr.io/acme/app:v1.0.0" }
+      - name: A non-boolean dry-run fails the action
+        id: bad
+        continue-on-error: true
+        uses: ./ghcr-cleanup
+        with: { token: test-token, owner: acme, package: app, delete-tags: v1.0.0-ubi, dry-run: "True" }
+
+      - name: Assert
+        env:
+          BAD: ${{ steps.bad.outcome }}
+        run: |
+          set -euo pipefail
+          test "$(tr '\n' ' ' < "$RUNNER_TEMP/deleted")" = "104 102 101 "
+          test "$BAD" = failure

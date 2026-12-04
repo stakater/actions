@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Test stub for gh. Logs every call to $GH_LOG. Default branch is main; branch
+# "protected-branch" is protected, "flaky" errors, any other branch does not exist (404).
+# "pr view" finds PR $STUB_OPEN_PR if set, else PR 7 once "pr create" has run.
+# shellcheck shell=bash
+set -euo pipefail
+args="$*"
+printf '%s\n' "$args" >> "${GH_LOG:?}"
+case "$args" in
+  "api repos/"*"/branches/protected-branch --jq .protected") echo true ;;
+  "api repos/"*"/branches/flaky --jq .protected") echo "gh: Server Error (HTTP 500)" >&2; exit 1 ;;
+  "api repos/"*"/branches/"*" --jq .protected") echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  "api repos/"*" --jq .default_branch") echo main ;;
+  "pr view "*)
+    if [[ -n "${STUB_OPEN_PR:-}" ]]; then n="$STUB_OPEN_PR"
+    elif grep -q '^pr create' "$GH_LOG"; then n=7
+    else exit 1
+    fi
+    case "$args" in *url*) echo "https://github.com/example/pull/${n}" ;; *) echo "$n" ;; esac ;;
+  "pr create "* | "pr edit "*) ;;
+  *) echo "gh stub: unexpected call: gh $args" >&2; exit 1 ;;
+esac
