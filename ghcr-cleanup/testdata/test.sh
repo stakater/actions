@@ -38,6 +38,14 @@ grep -q "::warning::ghcr.io/acme/app:does-not-exist not found" "$out"
 ok "all tags of a version together" "301 " acme app false "v2.0.0,latest"
 ok "matching owner/package inputs with references" "201 " ACME app false "ghcr.io/acme/app:v1.0.0-ubi"
 
+# Two deleted indexes sharing child 103: each id is planned, and deleted, once.
+ok "two deleted indexes share a child" "101 106 102 103 107 104 " acme app false "v1.0.0,v1.1.0"
+# A failed manifest read of a kept index aborts before any deletion.
+CURL_FAIL_DIGEST="sha256:2222222222222222222222222222222222222222222222222222222222222222" \
+  fails "failed manifest read of a kept index" "could not read the manifest of ghcr.io/acme/app@sha256:2222" acme app false "v1.0.0"
+CURL_FAIL_DIGEST="sha256:${I1}" \
+  fails "failed manifest read of the deleted index" "could not read the manifest of ghcr.io/acme/app@sha256:1111" acme app false "v1.0.0"
+fails "tagged platform manifest of a kept index" "is a platform manifest of ghcr.io/acme/app:v1.1.0, which is kept" acme app false "amd64-only"
 fails "shared tag" "shares its version with tags [latest]" acme app false "v2.0.0"
 fails "bad entry after a good one" "invalid tag 'bad\"tag'" acme app false 'v1.0.0-ubi, bad"tag'
 fails "shared tag after a good one" "shares its version" acme app false "v1.0.0-ubi,v2.0.0"

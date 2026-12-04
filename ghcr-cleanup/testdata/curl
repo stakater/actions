@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Test stub for curl: the GHCR token and manifest endpoints. Checks that credentials
-# arrive on stdin (-K -), never on the command line.
+# arrive on stdin (-K -), never on the command line. A manifest GET for $CURL_FAIL_DIGEST
+# fails like curl -f on an HTTP 429.
+# shellcheck shell=bash
 set -euo pipefail
 d="$(dirname "$0")"
 config=$(cat)
@@ -10,6 +12,8 @@ case "$url" in
   "https://ghcr.io/token?scope=repository:acme/app:pull")
     [[ "$config" == "user = \"x:${GH_TOKEN}\"" ]] || { echo "curl stub: missing basic auth" >&2; exit 1; }
     echo '{"token":"registry-token"}' ;;
+  "https://ghcr.io/v2/acme/app/manifests/${CURL_FAIL_DIGEST:-none}")
+    echo "curl: (22) The requested URL returned error: 429" >&2; exit 22 ;;
   "https://ghcr.io/v2/acme/app/manifests/"*)
     [[ "$config" == 'header = "Authorization: Bearer registry-token"' ]] || { echo "curl stub: missing bearer" >&2; exit 1; }
     jq -c --arg d "${url##*/}" '.[$d] // {"mediaType": "application/vnd.oci.image.manifest.v1+json", "layers": []}' "$d/manifests.json" ;;

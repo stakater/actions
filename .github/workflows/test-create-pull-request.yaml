@@ -25,15 +25,19 @@ jobs:
           git fetch -q --depth 1 origin "$SHA"
           git checkout -q FETCH_HEAD
 
-      # origin is a local bare repository; gh is a stub (actions/create-pull-request/testdata/gh).
+      # origin is https://github.com/<this repo>.git, rewritten by insteadOf to a local bare
+      # repository; gh is a stub (actions/create-pull-request/testdata/gh).
       - name: Create a fixture repository and put the gh stub on PATH
+        env:
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           git init -q --bare -b main "$RUNNER_TEMP/origin.git"
           git init -q -b main .
           echo actions/ >> .git/info/exclude
           git config user.name test && git config user.email test@example.com
-          git remote add origin "$RUNNER_TEMP/origin.git"
+          git remote add origin "https://github.com/${REPO}.git"
+          git config --global url."file://$RUNNER_TEMP/origin.git".insteadOf "https://github.com/${REPO}.git"
           echo 1.0.0 > VERSION && git add VERSION && git commit -q -m init && git push -q origin main
           echo "GH_LOG=$RUNNER_TEMP/gh.log" >> "$GITHUB_ENV"
           echo "$GITHUB_WORKSPACE/actions/create-pull-request/testdata" >> "$GITHUB_PATH"
@@ -122,7 +126,7 @@ jobs:
       - name: Refusals fail with their reason and push nothing
         env:
           GH_TOKEN: not-used
-          GH_REPO: example/repo
+          GH_REPO: ${{ github.repository }}
           ACTOR: test
           ACTOR_ID: "1"
         run: |
@@ -140,7 +144,9 @@ jobs:
             echo "ok: $reason"
           }
           fails "branch 'main' is the base branch" main main false false
-          fails "branch 'main' is the default branch of example/repo" main develop false false
+          fails "branch 'main' is the default branch of ${GH_REPO}" main develop false false
+          origin_url="https://github.com/${GH_REPO}.git"
+          GH_REPO=someone/else fails "origin is '${origin_url}', not https://github.com/someone/else; refusing to push elsewhere" topic main false false
           fails "branch 'protected-branch' is protected" protected-branch main false false
           fails "could not verify that branch 'flaky' is unprotected" flaky main false false
           fails "input dry-run must be true or false, got 'True'" topic main false True

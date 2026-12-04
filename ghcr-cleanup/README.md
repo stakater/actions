@@ -41,10 +41,15 @@ Note that its repository owner is `stakater-ab` while the image lives under `ghc
      tags that are not being deleted, the run fails and **nothing** is deleted (deleting it would remove
      those tags too; dataaxiom re-tags around this, nobody here relies on it);
    - for a multi-arch index, its untagged child manifests (platform images, attestations), **except**
-     children that another tagged index in the package also references: those are kept, with a warning;
+     children that another kept tagged image references: those are kept, with a warning. To know that,
+     the action reads the manifest of **every** tagged version that stays (one registry GET each, so a
+     package with N kept tags costs N requests). Any failed read (429, 5xx, a ghost image's 404) aborts
+     the run before anything is deleted: "could not read" is never taken as "no children";
+   - a tag whose image is itself a platform manifest of a kept index is refused (nothing deleted);
    - cosign artifacts of every digest above: versions tagged `sha256-<hex>.sig`, `.att`, `.sbom`, only
      when that is the version's only tag (otherwise kept, with a warning).
-3. **Delete** the plan in that order (index first), or print it in dry-run.
+3. **Delete** the plan in that order (index first), each version once even when two deleted indexes
+   share a child or artifact, or print it in dry-run. No reads are interleaved with deletions.
 
 ## Not supported (no caller uses them)
 

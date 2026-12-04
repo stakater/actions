@@ -2,14 +2,15 @@
 # Deletes tagged images from one GHCR container package. Three phases, so a bad entry never
 # leaves a partial deletion behind:
 #   1. parse and validate every delete-tags entry (no API calls);
-#   2. read the package and plan: the tagged version, its untagged child manifests that no
-#      other tagged image references, and cosign .sig/.att/.sbom versions of those digests;
+#   2. read the package and every manifest needed, then plan: the tagged version, its untagged
+#      child manifests that no kept tagged image references, and cosign .sig/.att/.sbom versions
+#      of those digests. Any failed read aborts here;
 #   3. delete the plan (or print it in dry-run).
 set -euo pipefail
 shopt -s inherit_errexit
 export LC_ALL=C
 
-die() { echo "::error::$*"; exit 1; }
+die() { echo "::error::$*" >&2; exit 1; } # stderr: survives inside $(...)
 trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; printf '%s' "${s%"${s##*[![:space:]]}"}"; }
 
 OWNER_RE='^[a-z0-9]([a-z0-9-]{0,38})$'
@@ -71,7 +72,21 @@ children_of() {
 }
 by_tag() { jq -c --arg t "$1" 'map(select(.metadata.container.tags | index($t))) | first // empty' <<<"$versions"; }
 
+# A planned id is deleted once, even when two deleted indexes share a child or artifact.
 plan_ids=() plan_text=() digests=()
+plan() { # id text [digest]
+  [[ " ${plan_ids[*]} " == *" $1 "* ]] && return 0
+  plan_ids+=("$1") plan_text+=("$2")
+  [[ -z "${3:-}" ]] || digests+=("$3")
+}
+# Every manifest read goes through here: a failed read aborts the run before phase 3,
+# because "could not read" must never be taken as "has no children".
+must_children_of() {
+  local kids
+  kids=$(children_of "$1") || die "could not read the manifest of ${image}@$1; nothing deleted"
+  printf '%s\n' "$kids"
+}
+
 for tag in "${tags[@]}"; do
   version=$(by_tag "$tag")
   if [[ -z "$version" ]]; then
@@ -81,26 +96,29 @@ for tag in "${tags[@]}"; do
   others=$(jq -r --argjson d "$deleting" '.metadata.container.tags - $d | join(", ")' <<<"$version")
   # Deleting the version would also delete these tags; refuse rather than surprise.
   [[ -z "$others" ]] || die "${image}:${tag} shares its version with tags [${others}] not being deleted; nothing deleted"
-  id=$(jq -r .id <<<"$version")
-  [[ " ${plan_ids[*]} " == *" ${id} "* ]] && continue
-  plan_ids+=("$id") plan_text+=("${tag} ($(jq -r .name <<<"$version"))") digests+=("$(jq -r .name <<<"$version")")
+  name=$(jq -r .name <<<"$version")
+  plan "$(jq -r .id <<<"$version")" "${tag} (${name})" "$name"
 done
 
-# Child manifests still referenced by another tagged image must survive.
+# Protection scan, complete before anything is deleted: every child of every tagged image
+# that stays (one manifest GET per such version). Cosign artifact versions are skipped.
 declare -A kept_by=()
-scanned=false
-for index in "${digests[@]}"; do
-  children=$(children_of "$index")
-  [[ -n "$children" ]] || continue
-  if [[ "$scanned" == false ]]; then
-    scanned=true
-    while IFS=$'\t' read -r other_digest other_tags; do
-      for d in $(children_of "$other_digest"); do kept_by[$d]="$other_tags"; done
-    done < <(jq -r --argjson d "$deleting" --arg re "$COSIGN_RE" '.[]
-      | select((.metadata.container.tags | length) > 0 and (.metadata.container.tags - $d | length) > 0)
-      | select(any(.metadata.container.tags[]; test($re)) | not)
-      | [.name, (.metadata.container.tags | join(","))] | @tsv' <<<"$versions")
-  fi
+while IFS=$'\t' read -r other_digest other_tags; do
+  kids=$(must_children_of "$other_digest")
+  for d in $kids; do kept_by[$d]="$other_tags"; done
+done < <(jq -r --argjson d "$deleting" --arg re "$COSIGN_RE" '.[]
+  | select((.metadata.container.tags | length) > 0 and (.metadata.container.tags - $d | length) > 0)
+  | select(any(.metadata.container.tags[]; test($re)) | not)
+  | [.name, (.metadata.container.tags | join(","))] | @tsv' <<<"$versions")
+
+# A tagged image that is itself a platform manifest of a kept index must stay.
+for d in "${digests[@]}"; do
+  [[ -z "${kept_by[$d]:-}" ]] || die "${image}@${d} is a platform manifest of ${image}:${kept_by[$d]}, which is kept; nothing deleted"
+done
+
+top=("${digests[@]}")
+for index in "${top[@]}"; do
+  children=$(must_children_of "$index")
   for child in $children; do
     if [[ -n "${kept_by[$child]:-}" ]]; then
       echo "::warning::keeping ${child}: also referenced by ${image}:${kept_by[$child]}"
@@ -108,7 +126,7 @@ for index in "${digests[@]}"; do
     fi
     id=$(jq -r --arg d "$child" 'map(select(.name == $d and (.metadata.container.tags | length) == 0)) | first | .id // empty' <<<"$versions")
     [[ -n "$id" ]] || continue
-    plan_ids+=("$id") plan_text+=("  child ${child}") digests+=("$child")
+    plan "$id" "  child ${child}" "$child"
   done
 done
 
@@ -122,7 +140,7 @@ for d in "${digests[@]}"; do
       echo "::warning::keeping ${ctag}: its version carries other tags"
       continue
     fi
-    plan_ids+=("$(jq -r .id <<<"$version")") plan_text+=("  cosign ${ctag}")
+    plan "$(jq -r .id <<<"$version")" "  cosign ${ctag}"
   done
 done
 

@@ -9,6 +9,13 @@ for pair in "signoff=$SIGNOFF" "dry-run=$DRY_RUN"; do
   [[ "${pair#*=}" == "true" || "${pair#*=}" == "false" ]] || die "input ${pair%%=*} must be true or false, got '${pair#*=}'"
 done
 
+# The guards below check GH_REPO, so the push must go to GH_REPO too. The raw configured URL is
+# read (not `get-url`, which applies insteadOf rewrites).
+origin_url=$(git config --get remote.origin.url || true)
+origin_lc="${origin_url,,}" repo_lc="${GH_REPO,,}"
+[[ "$origin_lc" == "https://github.com/${repo_lc}" || "$origin_lc" == "https://github.com/${repo_lc}.git" ]] ||
+  die "origin is '${origin_url}', not https://github.com/${GH_REPO}; refusing to push elsewhere"
+
 head="$BRANCH"
 case "$BRANCH_SUFFIX" in
   "") ;;
