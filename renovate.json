@@ -1,0 +1,26 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "minimumReleaseAge": "7 days",
+  "internalChecksFilter": "strict",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Pinned tool versions marked with a `# renovate:` comment in action.yml files and workflows (see README).",
+      "managerFilePatterns": ["/(^|/)action\\.ya?ml$/", "/^\\.github/workflows/[^/]+\\.ya?ml$/"],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(\\s+versioning=(?<versioning>\\S+))?\\s*\\n\\s*[A-Za-z0-9_-]+:\\s*[\"']?(?<currentValue>[^\"'\\s]+)[\"']?"
+      ],
+      "extractVersionTemplate": "^v?(?<version>.+)$",
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver-coerced{{/if}}"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchManagers": ["custom.regex"],
+      "prBodyNotes": [
+        "**Checksums are not updated by Renovate.** Run `hack/update-checksum.sh <owner/repo> <tag> <asset>` for every pinned asset of the new version, cross-check with the upstream checksums file, and commit the new sha256 values to this PR. CI fails on the stale checksum until you do."
+      ]
+    }
+  ]
+}
