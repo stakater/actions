@@ -2,7 +2,7 @@
 
 > **Written after the implementation** (method deviation, see `docs/method.md`). It records what was built and why, so a cold session can maintain it.
 
-Story: `docs/roadmap.md` A.2 (👍 Approved 2026-12-04). PR #2.
+Story: `docs/roadmap.md` A.2 (✅ Done; approved 2026-12-04). PR #2.
 
 ## Why (one paragraph)
 checkout, the artifact actions and github-script need GitHub's runtime APIs and are

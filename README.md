@@ -72,7 +72,8 @@ inputs:
 
 - Format: `# renovate: datasource=<datasource> depName=<name> [versioning=<scheme>]`, next line
   `<key>: <version>` (any key, e.g. `default:` or `FOO_VERSION:`).
-- Write the version **without** a leading `v`; a `v` on the upstream tag is stripped.
+- The scripts accept the version with or without a leading `v`. Renovate strips a `v`
+  from upstream tags, so after a bump the value may lose its `v`; both work.
 - Renovate waits `minimumReleaseAge: 7 days` before proposing a release.
 - **Renovate cannot update checksums.** Its PR bumps the version only; CI then fails on the stale
   sha256. Add the new checksums in the same PR:
@@ -100,7 +101,7 @@ Adding an action is a story (`docs/roadmap.md`, approved first, planning doc fro
 
 ## Actions
 
-(#N) is the pull request that adds the action; the link works once it is merged.
+(#N) is the pull request that added the action.
 
 | Action | Kind | Replaces | Description |
 |--------|------|----------|-------------|

@@ -2,7 +2,7 @@
 
 > **Written after the implementation** (method deviation, see `docs/method.md`). It records what was built and why, so a cold session can maintain it.
 
-Story: `docs/roadmap.md` A.3 (👍 Approved 2026-12-04). PR #3.
+Story: `docs/roadmap.md` A.3 (✅ Done; approved 2026-12-04). PR #3.
 
 ## Why (one paragraph)
 `actions/setup-go` downloads Go without an independent check and caches by default
@@ -21,7 +21,7 @@ JSON, plus a pinned table (in `action.yml`, `GO_SHA256`) that must also match fo
 versions Stakater pins; every `go` command, inside the action too, runs with
 `GOTOOLCHAIN=local`. `setup-goreleaser`: **only pinned versions** (table in
 `action.yml`, Renovate marker; an unpinned version fails with "add its checksum");
-cosign (one pin shared with setup-cosign) verifies `checksums.txt.sigstore.json`
+cosign (its own pinned copy, kept equal to setup-cosign's by hand; see follow-ups) verifies `checksums.txt.sigstore.json`
 against goreleaser's release workflow identity at that tag, the signed file must list
 the pinned sha, then the tarball is checked. Every failure prints `::error`.
 

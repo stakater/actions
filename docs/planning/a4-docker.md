@@ -2,7 +2,7 @@
 
 > **Written after the implementation** (method deviation, see `docs/method.md`). It records what was built and why, so a cold session can maintain it.
 
-Story: `docs/roadmap.md` A.4 (👍 Approved 2026-12-04). PR #4.
+Story: `docs/roadmap.md` A.4 (✅ Done; approved 2026-12-04). PR #4.
 
 ## Why (one paragraph)
 The docker/* actions are large JavaScript wrappers around the docker CLI and pull
@@ -15,7 +15,7 @@ ADR-004 (images by digest), ADR-005 (no `cache-from`/`cache-to`), invariant 6 (s
 docker buildx `--metadata-file` (upstream build-push-action reads the same file).
 
 ## Design
-Logic in `<name>/<name>.sh`, `action.yml` maps inputs to env. `docker-login`: password
+Logic in `<name>/<name>.sh` (setup-qemu: one inline step), `action.yml` maps inputs to env. `docker-login`: password
 on stdin, masked, single line (one trailing newline trimmed, as upstream). `setup-qemu`:
 tonistiigi/binfmt pinned by digest. `setup-buildx`: docker-container driver; **the
 BuildKit image must be pinned by digest from every route** — the `image` input and any
@@ -24,8 +24,9 @@ case-insensitive keys, quotes refused, at most one image), so the tag-only
 `moby/buildkit:v0.10.6` some callers pass is refused. `docker-build-push`: every value
 passed as `--flag=value`, list items one argument each; secrets verbatim to 0600 temp
 files (no quotes, CRLF and whitespace-only lines handled as upstream); labels need
-`key=`; provenance default as upstream (`mode=max` + builder-id for public
-repositories, `mode=min` otherwise); outputs digest, imageid, metadata.
+`key=`; provenance default close to upstream (`mode=max` for public repositories, `mode=min`
+otherwise, builder-id in both; unknown visibility gives `mode=min`, a deliberate
+deviation: upstream assumes public); outputs digest, imageid, metadata.
 
 ## Checks (red first)
 amd64 + arm64: foreign-arch containers run under QEMU; builder runs the pinned BuildKit;

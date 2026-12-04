@@ -34,7 +34,7 @@ status here; they go stale.
 |---|---|
 | Which actions exist and what each replaces | `README.md`, "Actions" |
 | Which stories are approved, in progress, done | `docs/roadmap.md` |
-| What a tool is pinned to | the `version` default and checksum table in `<name>/action.yml` |
+| What a tool is pinned to | the `version` default in `<name>/action.yml`; the checksum table in `<name>/install.sh` (installers) or `action.yml` env (setup-go, setup-goreleaser) |
 | What a vendored action is pinned to | `<name>/UPSTREAM` |
 | What changed in each release | `CHANGELOG.md` |
 | What is still unverified | ⚠️ marks in `docs/` and the action READMEs |
@@ -150,6 +150,7 @@ Rules:
 
 ```
 <name>/action.yml                 composite action (or vendored upstream action.yml + dist/)
+<name>/*.sh                       the action's logic (install.sh, <name>.sh, setup.sh); action.yml calls it
 <name>/README.md                  inputs, outputs, what it replaces, not supported, trust model
 <name>/UPSTREAM                   vendored only (written by hack/vendor.sh): repo, tag, commit, vendored
                                   date; plus allow-young: / retag: <reason> when an override was used

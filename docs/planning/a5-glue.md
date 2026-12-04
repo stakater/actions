@@ -2,7 +2,7 @@
 
 > **Written after the implementation** (method deviation, see `docs/method.md`). It records what was built and why, so a cold session can maintain it.
 
-Story: `docs/roadmap.md` A.5 (👍 Approved 2026-12-04). PR #5.
+Story: `docs/roadmap.md` A.5 (✅ Done; approved 2026-12-04). PR #5.
 
 ## Why (one paragraph)
 Seven small third-party actions handled our tokens and webhooks (one, action-slack,
@@ -34,8 +34,8 @@ numbers.
 
 ## Checks (red first)
 Local fakes only: an HTTP listener for Slack, bare git remotes, a fake `gh`/`curl`/`git`
-on PATH (the git fake reroutes only the push to `origin`, so the URL checks see the
-real config). Negative cases grep their reason: bad JSON, JS-style payload, invalid
+on PATH (the git fake reroutes only `push` and `ls-remote` to `origin`, so the URL checks
+see the real config). Negative cases grep their reason: bad JSON, JS-style payload, invalid
 versions and booleans, base/default/protected/unverifiable branches, each redirected
 origin route, failed manifest reads, a failed DELETE (remaining plan listed), shared
 children, pagination.
