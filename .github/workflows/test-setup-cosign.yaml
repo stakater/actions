@@ -1,0 +1,105 @@
+name: test-setup-cosign
+
+on:
+  pull_request:
+    paths: ['setup-cosign/**', '.github/workflows/test-setup-cosign.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  install:
+    name: install ${{ matrix.version }} on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        version: [v3.1.6]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - id: setup
+        uses: ./setup-cosign
+        with:
+          version: ${{ matrix.version }}
+
+      - name: Assert cosign runs and reports the requested version
+        env:
+          WANT: ${{ matrix.version }}
+          OUT_VERSION: ${{ steps.setup.outputs.version }}
+          OUT_PATH: ${{ steps.setup.outputs.path }}
+        run: |
+          set -euo pipefail
+          test "$OUT_VERSION" = "v${WANT#v}"
+          test "$(command -v cosign)" = "$OUT_PATH/cosign"
+          cosign version | tee /dev/stderr | grep -F "${WANT#v}"
+
+  defaults-and-failures:
+    name: default version and failure cases on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - id: default
+        uses: ./setup-cosign
+
+      - name: Assert the default version is installed
+        env:
+          OUT_VERSION: ${{ steps.default.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -n "$OUT_VERSION"
+          cosign version | tee /dev/stderr | grep -F "${OUT_VERSION#v}"
+
+      - id: bogus
+        continue-on-error: true
+        uses: ./setup-cosign
+        with:
+          version: v0.0.0-bogus
+
+      - id: corrupt
+        name: Replace every pinned checksum with zeros
+        run: |
+          set -euo pipefail
+          sed -i -E 's/=[0-9a-f]{64} ;;/=0000000000000000000000000000000000000000000000000000000000000000 ;;/' setup-cosign/action.yml
+          grep -qE '=0{64} ;;' setup-cosign/action.yml
+
+      - id: badsum
+        continue-on-error: true
+        uses: ./setup-cosign
+
+      - name: Assert unknown version and wrong checksum both fail
+        env:
+          BOGUS: ${{ steps.bogus.outcome }}
+          BADSUM: ${{ steps.badsum.outcome }}
+        run: |
+          set -euo pipefail
+          test "$BOGUS" = failure
+          test "$BADSUM" = failure
