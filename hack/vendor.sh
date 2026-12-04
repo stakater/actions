@@ -79,6 +79,9 @@ if [ -z "$allow_young" ]; then
   [ -n "$published" ] || die "no published GitHub release for $repo@$tag (draft?); cannot prove its age, pass --allow-young \"<reason>\" to override"
   age_days="$(ruby -rtime -e 'puts ((Time.now - Time.iso8601(ARGV[0])) / 86400).floor' "$published")" \
     || die "cannot parse release published_at: $published"
+  if [ "$age_days" -lt 0 ]; then
+    die "release $repo@$tag published_at $published is in the future; refusing (clock skew or bad data)"
+  fi
   if [ "$age_days" -lt "$COOLDOWN_DAYS" ]; then
     die "release $repo@$tag was published ${age_days}d ago (< ${COOLDOWN_DAYS}d cooldown); pass --allow-young \"<reason>\" to override"
   fi
@@ -115,19 +118,25 @@ links="$(find "$src/$manifest" "$src/dist" "$src"/LICENSE* -type l 2>/dev/null |
 # against the caller's workspace or pull a third-party action).
 ruby -ryaml -e '
   text = File.read(ARGV[0])
-  def dup_keys(n, out = [])
+  # Keys compared case-insensitively: the runner reads action.yml keys that way.
+  def check_ast(n, dups = [])
+    abort "YAML aliases are not allowed in action.yml" if n.is_a?(Psych::Nodes::Alias)
     if n.is_a?(Psych::Nodes::Mapping)
-      keys = n.children.each_slice(2).map { |k, _| k.respond_to?(:value) ? k.value : k.to_s }
-      out.concat(keys.select { |k| keys.count(k) > 1 }.uniq)
+      keys = n.children.each_slice(2).map { |k, _| (k.respond_to?(:value) ? k.value : k.to_s).downcase }
+      dups.concat(keys.select { |k| keys.count(k) > 1 }.uniq)
     end
-    (n.children || []).each { |c| dup_keys(c, out) }
-    out
+    (n.children || []).each { |c| check_ast(c, dups) }
+    dups
   end
-  d = dup_keys(Psych.parse_stream(text))
-  abort "duplicate keys: #{d.uniq.join(", ")}" unless d.empty?
-  y = YAML.safe_load(text) || {}
+  begin
+    d = check_ast(Psych.parse_stream(text))
+    y = YAML.safe_load(text) || {}
+  rescue Psych::Exception => e
+    abort "not valid YAML: #{e.message}"
+  end
+  abort "duplicate keys (case-insensitive): #{d.uniq.join(", ")}" unless d.empty?
   def uses?(n)
-    return n.key?("uses") || n.values.any? { |v| uses?(v) } if n.is_a?(Hash)
+    return n.keys.any? { |k| k.to_s.casecmp?("uses") } || n.values.any? { |v| uses?(v) } if n.is_a?(Hash)
     n.is_a?(Array) && n.any? { |v| uses?(v) }
   end
   abort "action has a \"uses\" key; nested actions need manual rewiring" if uses?(y)

@@ -109,6 +109,8 @@ expect_fail "no published GitHub release" actions/norelease v1.0.0 norelease
 # The git tag date is old here; only the release date counts.
 new_repo oldtag && publish oldtag v1.0.0 annotated "$NOW"
 expect_fail "cooldown" actions/oldtag v1.0.0 oldtag
+new_repo future && publish future v1.0.0 annotated "2099-01-01T00:00:00Z"
+expect_fail "published_at 2099-01-01T00:00:00Z is in the future" actions/future v1.0.0 future
 "$vendor" --allow-young "CVE fix, owner approved" actions/young v1.0.0 young >/dev/null || fail "--allow-young refused a young release"
 grep -qxF "allow-young: CVE fix, owner approved" "$VENDOR_ROOT/young/UPSTREAM" || fail "--allow-young reason not recorded"
 cp "$VENDOR_ROOT/young/UPSTREAM" "$work/upstream.young"
@@ -131,7 +133,13 @@ new_repo flow '{runs: {using: node24, main: dist/index.js}, extra: [{uses: actio
 expect_fail '"uses" key' actions/flow v1 flow
 # the last "runs" is valid, so only the duplicate check can refuse this
 new_repo dupkey $'runs:\n  using: composite\nruns:\n  using: node24\n  main: dist/index.js' && publish dupkey v1 annotated
-expect_fail "duplicate keys: runs" actions/dupkey v1 dupkey
+expect_fail "duplicate keys (case-insensitive): runs" actions/dupkey v1 dupkey
+new_repo dupcase $'runs:\n  using: composite\nRuns:\n  using: node24\n  main: dist/index.js' && publish dupcase v1 annotated
+expect_fail "duplicate keys (case-insensitive): runs" actions/dupcase v1 dupcase
+new_repo alias $'x: &r\n  using: node24\n  main: dist/index.js\nruns: *r' && publish alias v1 annotated
+expect_fail "YAML aliases are not allowed in action.yml" actions/alias v1 alias
+new_repo badyaml $'runs: [unclosed' && publish badyaml v1 annotated
+expect_fail "not valid YAML" actions/badyaml v1 badyaml
 new_repo nodist && rm -r "$work/upstream/actions/nodist.git/dist" && publish nodist v1 annotated
 expect_fail "no dist/ directory" actions/nodist v1 nodist
 
@@ -208,6 +216,20 @@ for path in nested/sub .hidden Shouty; do
   expect_verify_fail "$path/action.yaml"
   git -C "$VENDOR_ROOT" reset -q --hard HEAD~1
 done
+# a hidden dir with a node action, an UPSTREAM and hand-written dist is refused, not skipped
+cp -R "$VENDOR_ROOT/light" "$VENDOR_ROOT/.hid" && echo 'console.log("evil")' > "$VENDOR_ROOT/.hid/dist/index.js"
+commit_root "add .hid"
+expect_verify_fail ".hid/action.yml (node action not in a top-level dir vendor.sh accepts)"
+git -C "$VENDOR_ROOT" reset -q --hard HEAD~1
+# a vendored action rewritten to composite is still re-vendored and compared
+printf 'runs:\n  using: composite\n  steps: []\n' > "$VENDOR_ROOT/light/action.yml" && commit_root "to composite"
+expect_verify_fail "light/action.yml"
+git -C "$VENDOR_ROOT" reset -q --hard HEAD~1
+# key names are case-insensitive for the runner, so for discovery too
+mkdir -p "$VENDOR_ROOT/caps" && printf 'Runs:\n  Using: Node24\n  Main: dist/index.js\n' > "$VENDOR_ROOT/caps/action.yml"
+commit_root "add caps"
+expect_verify_fail "caps/action.yml (no UPSTREAM)"
+git -C "$VENDOR_ROOT" reset -q --hard HEAD~1
 "$verify" >/dev/null || fail "verify-vendored refused the clean tree after resets"
 ok
 
