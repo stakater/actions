@@ -1,40 +1,44 @@
 #!/usr/bin/env bash
 # Vendor a JavaScript GitHub Action at a release tag into this repo (SA-9916, ADR-003).
 #
-# Usage: hack/vendor.sh [--allow-young] [--retag <reason>] <owner/repo> <tag> <dir>
+# Usage: hack/vendor.sh [--allow-young <reason>] [--retag <reason>] <owner/repo> <tag> <dir>
 #
-# <dir> is a top-level directory name of this repo (^[a-z0-9][a-z0-9-]*$).
+# <owner/repo>: owner must be in ALLOWED_OWNERS (actions/ only, today).
+# <dir> is a top-level directory name of this repo (^[a-z0-9][a-z0-9-]*$), new or already vendored.
 # Copies only action.yml|action.yaml, dist/ and LICENSE* from the upstream tag and writes
 # <dir>/UPSTREAM. Re-running for the same tag and commit is a no-op.
 #
 # Refuses:
 #   - a tag whose GitHub release was published less than 7 days ago, or that has no published
-#     release (cooldown), unless --allow-young.
+#     release (cooldown), unless --allow-young "<reason>", which records the reason in UPSTREAM
+#     (hack/verify-vendored.sh skips the age check in CI only for an UPSTREAM that carries it).
 #     ⚠️ Residual trust: published_at is set by GitHub, not the tagger, but we trust GitHub's API,
 #     and an existing release's tag can later be force-moved to new code. The moved-tag check
 #     below only catches that for tags already vendored here; on a first vendor, review the diff.
 #   - a tag that points to a different commit than the one recorded in <dir>/UPSTREAM (tag moved
 #     upstream), unless --retag "<reason>", which records the reason in UPSTREAM.
-#   - anything but a node action whose main/pre/post live under dist/, and any `uses` key.
+#   - anything but a node action whose main/pre/post live under dist/, any `uses` key, and
+#     duplicate keys in action.yml (YAML parsers disagree on which one wins).
 #   - symlinks among the copied files.
 #
-# Env: VENDOR_ROOT (default: this repo), VENDOR_GIT_BASE (default: https://github.com); both are
-# for hack/vendor_test.sh. Needs git, ruby, and gh (authenticated) unless --allow-young.
+# Env, for hack/vendor_test.sh only: VENDOR_ROOT (default: this repo), VENDOR_GIT_BASE (a file://
+# URL; default https://github.com). Needs git, ruby, and gh (authenticated) unless --allow-young.
 set -euo pipefail
 
 COOLDOWN_DAYS=7
+ALLOWED_OWNERS="actions"
 die() { echo "vendor.sh: $*" >&2; exit 1; }
-usage() { echo "usage: $0 [--allow-young] [--retag <reason>] <owner/repo> <tag> <dir>" >&2; exit 2; }
+usage() { echo "usage: $0 [--allow-young <reason>] [--retag <reason>] <owner/repo> <tag> <dir>" >&2; exit 2; }
 
-allow_young=false
+allow_young=""
 retag=""
 args=()
 while [ $# -gt 0 ]; do
   case "$1" in
-    --allow-young) allow_young=true ;;
-    --retag)
-      if [ $# -lt 2 ] || [ -z "$2" ]; then usage; fi
-      retag="$2"
+    --allow-young | --retag)
+      if [ $# -lt 2 ] || [ -z "$2" ] || [[ "$2" == -* ]]; then usage; fi
+      [[ "$2" != *$'\n'* ]] || die "$1 reason must be one line"
+      if [ "$1" = --retag ]; then retag="$2"; else allow_young="$2"; fi
       shift
       ;;
     -*) echo "unknown flag: $1" >&2; usage ;;
@@ -47,11 +51,18 @@ repo="${args[0]}" tag="${args[1]}" name="${args[2]}"
 if ! [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || [[ "$repo" == *..* ]]; then die "bad repo: $repo (want owner/name)"; fi
 [[ "$tag" =~ ^[A-Za-z0-9_.+-]+$ ]] || die "bad tag: $tag"
 [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "bad dir: $name (want a top-level name matching ^[a-z0-9][a-z0-9-]*\$)"
-[[ "$retag" != *$'\n'* ]] || die "--retag reason must be one line"
+owner="${repo%%/*}"
+[[ " $ALLOWED_OWNERS " == *" $owner "* ]] || die "owner not allowed: $owner (allowed: $ALLOWED_OWNERS); widening this is an ADR-003 change"
+if [ -n "${VENDOR_GIT_BASE:-}" ] && [[ "$VENDOR_GIT_BASE" != file://* ]]; then
+  die "VENDOR_GIT_BASE must be a file:// URL (tests only), got: $VENDOR_GIT_BASE"
+fi
 
 root="${VENDOR_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 dir="$root/$name"
 url="${VENDOR_GIT_BASE:-https://github.com}/${repo}.git"
+if [ -e "$dir" ] && [ ! -f "$dir/UPSTREAM" ]; then
+  die "$name exists and is not vendored (no $name/UPSTREAM); refusing to overwrite it"
+fi
 
 # Moved tag: same repo+tag recorded with another commit needs --retag.
 old_commit="" old_vendored="" old_retag=""
@@ -62,14 +73,14 @@ if [ -f "$dir/UPSTREAM" ] && grep -qxF "repo: $repo" "$dir/UPSTREAM" && grep -qx
 fi
 
 # Cooldown on the GitHub release date, which the tagger cannot set.
-if [ "$allow_young" != true ]; then
+if [ -z "$allow_young" ]; then
   published="$(gh api "repos/${repo}/releases/tags/${tag}" --jq '.published_at // empty' 2>/dev/null)" \
-    || die "no published GitHub release for $repo@$tag (or gh api failed); cannot prove its age, pass --allow-young to override"
-  [ -n "$published" ] || die "no published GitHub release for $repo@$tag (draft?); cannot prove its age, pass --allow-young to override"
+    || die "no published GitHub release for $repo@$tag (or gh api failed); cannot prove its age, pass --allow-young \"<reason>\" to override"
+  [ -n "$published" ] || die "no published GitHub release for $repo@$tag (draft?); cannot prove its age, pass --allow-young \"<reason>\" to override"
   age_days="$(ruby -rtime -e 'puts ((Time.now - Time.iso8601(ARGV[0])) / 86400).floor' "$published")" \
     || die "cannot parse release published_at: $published"
   if [ "$age_days" -lt "$COOLDOWN_DAYS" ]; then
-    die "release $repo@$tag was published ${age_days}d ago (< ${COOLDOWN_DAYS}d cooldown); pass --allow-young to override"
+    die "release $repo@$tag was published ${age_days}d ago (< ${COOLDOWN_DAYS}d cooldown); pass --allow-young \"<reason>\" to override"
   fi
 fi
 
@@ -103,7 +114,18 @@ links="$(find "$src/$manifest" "$src/dist" "$src"/LICENSE* -type l 2>/dev/null |
 # A node action whose code is all under dist/, and no `uses` anywhere (it would resolve
 # against the caller's workspace or pull a third-party action).
 ruby -ryaml -e '
-  y = YAML.safe_load(File.read(ARGV[0])) || {}
+  text = File.read(ARGV[0])
+  def dup_keys(n, out = [])
+    if n.is_a?(Psych::Nodes::Mapping)
+      keys = n.children.each_slice(2).map { |k, _| k.respond_to?(:value) ? k.value : k.to_s }
+      out.concat(keys.select { |k| keys.count(k) > 1 }.uniq)
+    end
+    (n.children || []).each { |c| dup_keys(c, out) }
+    out
+  end
+  d = dup_keys(Psych.parse_stream(text))
+  abort "duplicate keys: #{d.uniq.join(", ")}" unless d.empty?
+  y = YAML.safe_load(text) || {}
   def uses?(n)
     return n.key?("uses") || n.values.any? { |v| uses?(v) } if n.is_a?(Hash)
     n.is_a?(Array) && n.any? { |v| uses?(v) }
@@ -139,5 +161,6 @@ done
 {
   printf 'repo: %s\ntag: %s\ncommit: %s\nvendored: %s\n' "$repo" "$tag" "$commit" "$vendored"
   if [ -n "$record_retag" ]; then printf 'retag: %s\n' "$record_retag"; fi
+  if [ -n "$allow_young" ]; then printf 'allow-young: %s\n' "$allow_young"; fi
 } > "$dir/UPSTREAM"
 echo "vendored $repo@$tag ($commit) into $name"

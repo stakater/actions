@@ -39,12 +39,15 @@ reading the call sites. Most URL literals are doc links in comments of bundled d
 ## Updating
 
 1. `hack/vendor.sh actions/github-script <new-tag> github-script`. It refuses a tag whose GitHub release was published less than
-   7 days ago, or that has no release (`--allow-young` only with the owner's approval, for a security
-   fix), and a tag that moved since it was vendored here (`--retag "<reason>"` after reviewing why).
+   7 days ago, or that has no release, unless `--allow-young "<reason>"` (only with the owner's
+   approval, for a security fix; the reason is written to `UPSTREAM`, and CI skips the age check only
+   for an `UPSTREAM` that carries it). It refuses a tag that moved since it was vendored here unless
+   `--retag "<reason>"` (also written to `UPSTREAM`) after reviewing why it moved.
    ⚠️ Residual trust: the release date comes from GitHub's API, not the tagger, but an old release's
-   tag can be force-moved to new code; the moved-tag check only catches that for a tag already in
-   `UPSTREAM`. On a new tag, the diff review below is the control.
+   tag can be force-moved to new code, and the moved-tag check only catches that for a tag already
+   in `UPSTREAM`. On a first vendor of a tag, the diff review below is the only control.
 2. **Reviewers must read the `dist/` diff**, not just `UPSTREAM`: that diff is the code that runs
    with the workflow's token. Re-check the network calls above.
-3. CI (`test-vendored.yaml`, every PR and weekly) re-runs `hack/vendor.sh` for every `UPSTREAM` and
-   fails on any difference, so `dist/` must be byte-for-byte upstream.
+3. CI (`test-vendored.yaml`, every PR and weekly) runs `hack/verify-vendored.sh`: it re-vendors every
+   `UPSTREAM`, fails on any difference (ignored files included) or a moved tag, and re-checks the
+   cooldown, so `dist/` must be byte-for-byte upstream.

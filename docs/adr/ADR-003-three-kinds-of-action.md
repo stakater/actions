@@ -21,8 +21,15 @@ Choose the first that fits:
    rewrite (checkout, artifacts, github-script). Rules:
    - produced only by `hack/vendor.sh <owner/repo> <tag> <dir>`: tag resolved to its
      commit, copies `action.yml`, `dist/`, `LICENSE*`, writes `UPSTREAM`;
-   - refuses a tag younger than 7 days and an `action.yml` that itself `uses:` anything;
-   - CI re-runs it and fails on any difference, so the code is exactly upstream;
+   - **node actions only** (`runs.using: node<N>`, code under `dist/`); composite and docker
+     actions, and any `uses` key, are refused: a nested `uses:` would resolve against the
+     caller's workspace or pull a third-party action;
+   - upstream owners are allow-listed (`actions` today); widening the list is a change to this ADR;
+   - the tag must have a **GitHub release** at least 7 days old (ADR-004);
+   - overrides are explicit and recorded: `--allow-young "<reason>"` and `--retag "<reason>"`
+     (the tag moved upstream since it was vendored) write their reason into `UPSTREAM`;
+   - CI re-runs it (`hack/verify-vendored.sh`) and fails on any difference, so the code is
+     exactly upstream; any node action without an `UPSTREAM` fails the same check;
    - nothing in it is edited by hand; an update is a re-vendor whose diff is reviewed.
 
 ## Consequences
