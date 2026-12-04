@@ -53,8 +53,10 @@ change (each PR adds its line). If something is missing, fix the CHANGELOG first
    ```sh
    b="release-check/vX.Y.Z"
    gh api repos/stakater/actions/git/refs -f ref="refs/heads/$b" -f sha="$sha"
-   want=$(git ls-tree --name-only "$sha" .github/workflows/ | grep -c '/test-.*\.yaml$')
-   for wf in $(git ls-tree --name-only "$sha" .github/workflows/ | grep '/test-.*\.yaml$'); do
+   git fetch -q origin "$sha"
+   want=$(git ls-tree --full-tree --name-only "$sha" .github/workflows/ | grep -c '/test-.*\.yaml$')
+   test "$want" -gt 0  # an empty list must never count as "all passed"
+   for wf in $(git ls-tree --full-tree --name-only "$sha" .github/workflows/ | grep '/test-.*\.yaml$'); do
      gh workflow run "$(basename "$wf")" --repo stakater/actions --ref "$b"
    done
    # when all have finished (status "completed"):
