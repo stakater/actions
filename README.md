@@ -94,7 +94,7 @@ inputs:
    version on `ubuntu-24.04` and `ubuntu-24.04-arm`, and a bad checksum fails).
 3. Run `make verify` (CI runs exactly this).
 4. Add a row to the index below and a line under `Unreleased` in `CHANGELOG.md`. Open a PR
-   citing the story; it needs an approving and a code-owner review.
+   citing the story; merge needs the checks green. ⚠️ Branch protection does not yet require an approving or code-owner review (owner step: CODEOWNERS + protection); record each review as a PR comment.
 
 Adding an action is a story (`docs/roadmap.md`, approved first, planning doc from
 `docs/planning/TEMPLATE.md`); the `/add-action` skill walks through it.

@@ -21,8 +21,8 @@ and `path`. **Signatures checked where upstream publishes keyless ones:** trivy 
 (cosign verify of the checksums file against the release workflow identity, then the
 signed file must list the pinned sha, before the artifact is downloaded), kubectl
 (`kubectl.sig` + `kubectl.cert`, identity krel-staging@k8s-releng-prod). One cosign checksum table,
-in `setup-cosign/install.sh`; the cosign version is repeated in each `action.yml` and
-tests check it equals setup-cosign's (setup-goreleaser keeps its own copy). helm and helm-unittest publish GPG signatures only, kind
+in `setup-cosign/install.sh`; the cosign version is repeated in setup-trivy, setup-yq and
+setup-kubectl `action.yml` and tests check it equals setup-cosign's (setup-goreleaser keeps its own copy). helm and helm-unittest publish GPG signatures only, kind
 none (each README says so). setup-helm-unittest unpacks the verified tarball into the
 first `HELM_PLUGINS` entry instead of `helm plugin install`, whose hook downloads
 without a checksum. Every table entry is at least 7 days old.

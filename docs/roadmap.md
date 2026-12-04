@@ -112,9 +112,10 @@ release, so that "verified" stays true after merge.*
 ⚠️ **About "reviewed":** each of #1–#7 was reviewed at least twice by independent
 review agents in the authoring session (read-only reviewers, separate from the authors),
 and blockers were fixed before merge. Those reviews are **not recorded as GitHub
-reviews**: the evidence is in the PR descriptions and commit messages ("second review",
-"third review"). Branch protection did not require an approving review at merge time.
-From now on, record each review as a PR comment.
+reviews**. Written evidence is partial: review-fix commits or PR sections exist for #1,
+#3, #4 and #5; none is recorded for #2, #6 and #7. Branch protection on `main` does not
+require an approving or code-owner review (checked 2026-12-04). From now on, record each
+review as a PR comment (done from #8 on).
 
 What the reviewers left as non-blocking:
 
