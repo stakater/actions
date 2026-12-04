@@ -1,0 +1,82 @@
+name: test-repository-dispatch
+
+on:
+  pull_request:
+    paths: ['repository-dispatch/**', '.github/workflows/test-repository-dispatch.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Dry run prints the body
+        uses: ./repository-dispatch
+        with:
+          token: not-used
+          repository: stakater/example
+          event-type: update-docs-workflow
+          client-payload: '{"path":"ghcr.io/stakater/x","version":"v1.0.0"}'
+          dry-run: "true"
+
+      - name: Replace gh with a recorder
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/stub"
+          cat > "$RUNNER_TEMP/stub/gh" <<'SH'
+          #!/usr/bin/env bash
+          echo "$*" > "$RUNNER_TEMP/gh-args"
+          cat > "$RUNNER_TEMP/gh-stdin"
+          SH
+          chmod +x "$RUNNER_TEMP/stub/gh"
+          echo "$RUNNER_TEMP/stub" >> "$GITHUB_PATH"
+
+      - name: Dispatch (to the recorder)
+        uses: ./repository-dispatch
+        with:
+          token: not-used
+          repository: stakater/example
+          event-type: update-docs-workflow
+          client-payload: |
+            {"path":"ghcr.io/stakater/x","version":"v1.0.0","sbom_64":"eyJhIjoiYiJ9"}
+
+      - name: Invalid JSON is rejected
+        id: invalid
+        continue-on-error: true
+        uses: ./repository-dispatch
+        with:
+          event-type: e
+          client-payload: '{"path": '
+
+      - name: A non-object payload is rejected
+        id: array
+        continue-on-error: true
+        uses: ./repository-dispatch
+        with:
+          event-type: e
+          client-payload: '[1,2]'
+
+      - name: Assert
+        env:
+          INVALID: ${{ steps.invalid.outcome }}
+          ARRAY: ${{ steps.array.outcome }}
+        run: |
+          set -euo pipefail
+          cat "$RUNNER_TEMP/gh-args"
+          test "$(cat "$RUNNER_TEMP/gh-args")" = "api --method POST repos/stakater/example/dispatches --input -"
+          jq -e '. == {"event_type":"update-docs-workflow","client_payload":{"path":"ghcr.io/stakater/x","version":"v1.0.0","sbom_64":"eyJhIjoiYiJ9"}}' "$RUNNER_TEMP/gh-stdin"
+          test "$INVALID" = failure
+          test "$ARRAY" = failure

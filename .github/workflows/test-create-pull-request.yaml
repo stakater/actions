@@ -1,0 +1,87 @@
+name: test-create-pull-request
+
+on:
+  pull_request:
+    paths: ['create-pull-request/**', '.github/workflows/test-create-pull-request.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      # The workspace root becomes a fixture repository; this repository goes to ./actions.
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q actions
+          cd actions
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Create a fixture repository and a gh recorder
+        run: |
+          set -euo pipefail
+          git init -q --bare -b main "$RUNNER_TEMP/origin.git"
+          git init -q -b main .
+          echo actions/ >> .git/info/exclude
+          git config user.name test && git config user.email test@example.com
+          git remote add origin "$RUNNER_TEMP/origin.git"
+          echo 1.0.0 > VERSION && git add VERSION && git commit -q -m init && git push -q origin main
+          mkdir -p "$RUNNER_TEMP/stub"
+          cat > "$RUNNER_TEMP/stub/gh" <<'SH'
+          #!/usr/bin/env bash
+          # Records calls; "pr view" finds a PR only after "pr create" ran.
+          printf '%s\n' "$*" >> "$RUNNER_TEMP/gh-args"
+          case "$1 $2" in
+            "pr view") grep -q '^pr create' "$RUNNER_TEMP/gh-args" || exit 1
+                       case "$*" in *url*) echo https://github.com/example/pr/7 ;; *) echo 7 ;; esac ;;
+          esac
+          SH
+          chmod +x "$RUNNER_TEMP/stub/gh"
+          echo "$RUNNER_TEMP/stub" >> "$GITHUB_PATH"
+
+      - name: Nothing to commit
+        id: none
+        uses: ./actions/create-pull-request
+        with: { token: not-used }
+
+      - name: Change a file
+        run: echo 1.1.0 > VERSION
+      - name: Open a pull request
+        id: pr
+        uses: ./actions/create-pull-request
+        with:
+          token: not-used
+          commit-message: Bump version to 1.1.0
+          title: Bump version to 1.1.0 on main branch
+          body: Updating VERSION to 1.1.0
+          branch: update-version
+          branch-suffix: random
+          signoff: "true"
+          labels: release
+
+      - name: Assert
+        env:
+          NONE: ${{ steps.none.outputs.pull-request-branch }}
+          BRANCH: ${{ steps.pr.outputs.pull-request-branch }}
+          NUMBER: ${{ steps.pr.outputs.pull-request-number }}
+          URL: ${{ steps.pr.outputs.pull-request-url }}
+        run: |
+          set -euo pipefail
+          test -z "$NONE"
+          [[ "$BRANCH" =~ ^update-version-[a-z0-9]{7}$ ]]
+          test "$NUMBER" = 7 && test "$URL" = https://github.com/example/pr/7
+          test "$(git -C "$RUNNER_TEMP/origin.git" show "$BRANCH:VERSION")" = 1.1.0
+          msg=$(git -C "$RUNNER_TEMP/origin.git" log -1 --format=%B "$BRANCH")
+          echo "$msg"
+          [[ "$msg" == "Bump version to 1.1.0"*"Signed-off-by: github-actions[bot]"* ]]
+          test "$(git -C "$RUNNER_TEMP/origin.git" log -1 --format=%cn "$BRANCH")" = "github-actions[bot]"
+          cat "$RUNNER_TEMP/gh-args"
+          grep -qx "pr create --base main --head $BRANCH --title Bump version to 1.1.0 on main branch --body Updating VERSION to 1.1.0 --label release" "$RUNNER_TEMP/gh-args"

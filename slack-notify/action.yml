@@ -1,0 +1,35 @@
+name: slack-notify
+description: Post a GitHub Actions run status to a Slack incoming webhook (replaces 8398a7/action-slack).
+inputs:
+  webhook-url:
+    description: Slack incoming webhook URL. Pass it from a secret; it is masked and never printed.
+    required: true
+  status:
+    description: "success, failure, cancelled (usually job.status), or custom to send custom-payload as-is."
+    required: true
+  fields:
+    description: "Comma-separated fields: repo, message, commit, author, action, eventName, ref, workflow, or all."
+    required: false
+    default: repo,commit
+  custom-payload:
+    description: Slack message JSON, sent unchanged when status is custom. Must be strict JSON.
+    required: false
+    default: ""
+  github-token:
+    description: Optional token used to read the commit (message, author) from the API. Without it the event payload is used.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Post to Slack
+      shell: bash
+      env:
+        WEBHOOK_URL: ${{ inputs.webhook-url }}
+        STATUS: ${{ inputs.status }}
+        FIELDS: ${{ inputs.fields }}
+        CUSTOM_PAYLOAD: ${{ inputs.custom-payload }}
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/slack-notify.sh"

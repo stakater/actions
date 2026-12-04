@@ -1,0 +1,61 @@
+name: test-check-semver-increased
+
+on:
+  pull_request:
+    paths: ['check-semver-increased/**', '.github/workflows/test-check-semver-increased.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    strategy:
+      matrix:
+        include:
+          - { current: 1.0.1, previous: 1.0.0, pre: "false", want: "true" }
+          - { current: 1.0.0, previous: 1.0.0, pre: "false", want: "false" }
+          - { current: 1.0.0, previous: 1.0.1, pre: "false", want: "false" }
+          - { current: 1.10.0, previous: 1.9.0, pre: "false", want: "true" }
+          - { current: 3.0.0, previous: 3.0.0-beta.6, pre: "false", want: "true" }
+          - { current: 3.0.0-beta.1, previous: 2.9.9, pre: "true", want: "true" }
+          - { current: 3.0.0-beta.10, previous: 3.0.0-beta.9, pre: "true", want: "true" }
+          - { current: 3.0.0-beta.1, previous: 3.0.0, pre: "true", want: "false" }
+          - { current: 1.0.0-alpha.beta, previous: 1.0.0-alpha.1, pre: "true", want: "true" }
+          - { current: 1.0.0-alpha, previous: 1.0.0-alpha.1, pre: "true", want: "false" }
+          - { current: 1.0.0+build.2, previous: 1.0.0+build.1, pre: "false", want: "false" }
+          # invalid input or a pre-release without allow-pre-release fails the step
+          - { current: 3.0.0-beta.1, previous: 2.0.0, pre: "false", want: "error" }
+          - { current: not-a-version, previous: 1.0.0, pre: "false", want: "error" }
+          - { current: 1.0.0, previous: 01.0.0, pre: "false", want: "error" }
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Compare
+        id: check
+        continue-on-error: true
+        uses: ./check-semver-increased
+        with:
+          current-version: ${{ matrix.current }}
+          previous-version: ${{ matrix.previous }}
+          allow-pre-release: ${{ matrix.pre }}
+
+      - name: Assert
+        env:
+          WANT: ${{ matrix.want }}
+          OUTCOME: ${{ steps.check.outcome }}
+          GOT: ${{ steps.check.outputs.is-version-increased }}
+        run: |
+          set -euo pipefail
+          echo "outcome=$OUTCOME got=$GOT want=$WANT"
+          if [ "$WANT" = error ]; then test "$OUTCOME" = failure; else test "$OUTCOME" = success && test "$GOT" = "$WANT"; fi

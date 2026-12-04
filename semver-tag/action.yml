@@ -1,0 +1,45 @@
+name: semver-tag
+description: Compute the next semantic version tag from the latest tag and commit markers, and optionally create it (replaces anothrNick/github-tag-action).
+inputs:
+  token:
+    description: Token used to create the tag through the GitHub API (contents write).
+    required: false
+    default: ${{ github.token }}
+  default-bump:
+    description: "Bump when no #major/#minor/#patch/#none marker is in the commits since the last tag: major, minor, patch or none."
+    required: false
+    default: minor
+  with-v:
+    description: "true to prefix tags with v (v1.2.3)."
+    required: false
+    default: "false"
+  custom-tag:
+    description: Create exactly this tag instead of a computed one.
+    required: false
+    default: ""
+  dry-run:
+    description: "true to compute and output the tag without creating it."
+    required: false
+    default: "false"
+outputs:
+  new_tag:
+    description: The new tag (or the latest tag when nothing changed or the bump is none).
+    value: ${{ steps.tag.outputs.new_tag }}
+  old_tag:
+    description: The latest semver tag before this run.
+    value: ${{ steps.tag.outputs.old_tag }}
+runs:
+  using: composite
+  steps:
+    - name: Compute and create tag
+      id: tag
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        DEFAULT_BUMP: ${{ inputs.default-bump }}
+        WITH_V: ${{ inputs.with-v }}
+        CUSTOM_TAG: ${{ inputs.custom-tag }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/semver-tag.sh"

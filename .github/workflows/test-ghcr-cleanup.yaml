@@ -1,0 +1,109 @@
+name: test-ghcr-cleanup
+
+on:
+  pull_request:
+    paths: ['ghcr-cleanup/**', '.github/workflows/test-ghcr-cleanup.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # gh and curl are replaced by stubs serving fixtures, so the real selection and
+      # delete logic runs without touching GHCR. DELETE calls are recorded.
+      - name: Install gh and curl stubs with package fixtures
+        run: |
+          set -euo pipefail
+          stub="$RUNNER_TEMP/stub"
+          mkdir -p "$stub"
+          cat > "$stub/versions.json" <<'JSON'
+          [
+            {"id": 101, "name": "sha256:index1", "metadata": {"container": {"tags": ["v1.0.0"]}}},
+            {"id": 102, "name": "sha256:amd64", "metadata": {"container": {"tags": []}}},
+            {"id": 103, "name": "sha256:arm64", "metadata": {"container": {"tags": []}}},
+            {"id": 201, "name": "sha256:single", "metadata": {"container": {"tags": ["v1.0.0-ubi"]}}},
+            {"id": 301, "name": "sha256:shared", "metadata": {"container": {"tags": ["v2.0.0", "latest"]}}}
+          ]
+          JSON
+          cat > "$stub/gh" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          d="$(dirname "$0")"
+          case "$*" in
+            "api users/acme") echo '{"type":"Organization"}' ;;
+            "api --paginate orgs/acme/packages/container/app/versions?per_page=100") cat "$d/versions.json" ;;
+            "api --method DELETE orgs/acme/packages/container/app/versions/"*) echo "${*##*/}" >> "$RUNNER_TEMP/deleted" ;;
+            *) echo "unexpected gh $*" >&2; exit 1 ;;
+          esac
+          SH
+          cat > "$stub/curl" <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          cat >/dev/null # credentials arrive on stdin (-K -)
+          case "$*" in
+            *"https://ghcr.io/token?scope=repository:acme/app:pull"*) echo '{"token":"registry-token"}' ;;
+            *"https://ghcr.io/v2/acme/app/manifests/sha256:index1"*)
+              echo '{"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[{"digest":"sha256:amd64"},{"digest":"sha256:arm64"}]}' ;;
+            *"https://ghcr.io/v2/acme/app/manifests/sha256:single"*)
+              echo '{"mediaType":"application/vnd.oci.image.manifest.v1+json","layers":[]}' ;;
+            *) echo "unexpected curl $*" >&2; exit 1 ;;
+          esac
+          SH
+          chmod +x "$stub/gh" "$stub/curl"
+          echo "$stub" >> "$GITHUB_PATH"
+
+      - name: Dry run with a full image reference
+        uses: ./ghcr-cleanup
+        with:
+          token: not-used
+          delete-tags: ghcr.io/acme/app:v1.0.0
+          dry-run: "true"
+      - name: Dry run deleted nothing
+        run: test ! -e "$RUNNER_TEMP/deleted"
+
+      - name: Delete a multi-arch image by full reference
+        uses: ./ghcr-cleanup
+        with:
+          token: not-used
+          delete-tags: ghcr.io/acme/app:v1.0.0
+      - name: Delete by tag name with owner and package, skipping a missing tag
+        uses: ./ghcr-cleanup
+        with:
+          token: not-used
+          owner: acme
+          package: app
+          delete-tags: |
+            v1.0.0-ubi
+            does-not-exist
+      - name: A tag sharing its version with other tags is refused
+        id: shared
+        continue-on-error: true
+        uses: ./ghcr-cleanup
+        with:
+          token: not-used
+          owner: acme
+          package: app
+          delete-tags: v2.0.0
+
+      - name: Assert
+        env:
+          SHARED: ${{ steps.shared.outcome }}
+        run: |
+          set -euo pipefail
+          cat "$RUNNER_TEMP/deleted"
+          test "$(tr '\n' ' ' < "$RUNNER_TEMP/deleted")" = "101 102 103 201 "
+          test "$SHARED" = failure

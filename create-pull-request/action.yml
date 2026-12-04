@@ -1,0 +1,76 @@
+name: create-pull-request
+description: Commit all changes in the workspace to a branch, push it and open or update a pull request (replaces peter-evans/create-pull-request).
+inputs:
+  token:
+    description: Token used to push the branch and open the pull request (contents and pull-requests write).
+    required: false
+    default: ${{ github.token }}
+  commit-message:
+    description: Commit message.
+    required: false
+    default: "[create-pull-request] automated change"
+  title:
+    description: Pull request title.
+    required: false
+    default: Changes by create-pull-request action
+  body:
+    description: Pull request body.
+    required: false
+    default: Automated changes by the stakater/actions create-pull-request action.
+  branch:
+    description: Branch to push the commit to.
+    required: false
+    default: create-pull-request/patch
+  branch-suffix:
+    description: "random to append a random 7-character suffix to branch; empty for none."
+    required: false
+    default: ""
+  base:
+    description: Base branch of the pull request. Defaults to the checked-out branch.
+    required: false
+    default: ""
+  signoff:
+    description: "true to add a Signed-off-by trailer to the commit."
+    required: false
+    default: "false"
+  labels:
+    description: Comma- or newline-separated labels to add to the pull request.
+    required: false
+    default: ""
+  dry-run:
+    description: "true to commit and push but print the pull request instead of opening it."
+    required: false
+    default: "false"
+outputs:
+  pull-request-number:
+    description: Number of the opened or updated pull request (empty when there was nothing to commit).
+    value: ${{ steps.pr.outputs.pull-request-number }}
+  pull-request-url:
+    description: URL of the opened or updated pull request.
+    value: ${{ steps.pr.outputs.pull-request-url }}
+  pull-request-branch:
+    description: Branch the commit was pushed to.
+    value: ${{ steps.pr.outputs.pull-request-branch }}
+runs:
+  using: composite
+  steps:
+    - name: Commit, push and open pull request
+      id: pr
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        COMMIT_MESSAGE: ${{ inputs.commit-message }}
+        TITLE: ${{ inputs.title }}
+        BODY: ${{ inputs.body }}
+        BRANCH: ${{ inputs.branch }}
+        BRANCH_SUFFIX: ${{ inputs.branch-suffix }}
+        BASE: ${{ inputs.base }}
+        SIGNOFF: ${{ inputs.signoff }}
+        LABELS: ${{ inputs.labels }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        GH_REPO: ${{ github.repository }}
+        ACTOR: ${{ github.actor }}
+        ACTOR_ID: ${{ github.actor_id }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/create-pull-request.sh"
