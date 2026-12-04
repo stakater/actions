@@ -36,7 +36,7 @@ status here; they go stale.
 | Which stories are approved, in progress, done | `docs/roadmap.md` |
 | What a tool is pinned to | installers: the `version` default in `<name>/action.yml`, checksums in `<name>/install.sh`; setup-go and setup-goreleaser: tables in `action.yml` env |
 | What a vendored action is pinned to | `<name>/UPSTREAM` |
-| What changed in each release | `CHANGELOG.md` |
+| What changed in each release | `CHANGELOG.md`; how to cut one: `docs/releasing.md` |
 | What is still unverified | ⚠️ marks in `docs/` and the action READMEs |
 
 ## Read first

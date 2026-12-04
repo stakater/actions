@@ -55,7 +55,7 @@ Keeping that SHA current is the calling repo's job (its own Renovate/Dependabot)
 
 The whole repo is versioned together with semver tags `vX.Y.Z`; every action at a tag is released
 together. A release is cut by publishing a GitHub release for the tag on `main`. Breaking a caller-used
-input or output is a major bump.
+input or output is a major bump. The routine: [`docs/releasing.md`](docs/releasing.md).
 
 ## Pinned tool versions and Renovate
 
