@@ -1,32 +1,62 @@
 #!/usr/bin/env bash
-# Shellcheck every bash/sh `run:` block in */action.yml. actionlint runs shellcheck on workflow files
-# only, so composite action steps need this.
+# Runs shellcheck on every `run:` block of every composite action (**/action.y*ml) under DIR
+# (default: repo root). actionlint checks workflow files only. bash blocks are checked as
+# bash, sh blocks as POSIX sh. Any other shell, or a run step without a shell, fails:
+# composite actions here are bash or sh only, and a block that cannot be checked must not
+# pass silently (ADR-007). A file that does not parse fails.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-tmp=$(mktemp -d)
+root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
+tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
-shopt -s nullglob
-actions=(*/action.yml)
-if [ ${#actions[@]} -eq 0 ]; then
-  echo "no */action.yml files"
-  exit 0
-fi
-ruby -ryaml -e '
-  out = ARGV.shift
-  ARGV.each do |f|
-    steps = (YAML.load_file(f) || {}).dig("runs", "steps") || []
+
+ruby -ryaml -rdate -e '
+  root, out = ARGV
+  files = Dir.glob(File.join(root, "**", "action.{yml,yaml}"), File::FNM_DOTMATCH)
+  files.reject! { |f| f.split(File::SEPARATOR).include?(".git") }
+  errors = []
+  n = 0
+  files.sort.each do |f|
+    rel = f.sub("#{root}/", "")
+    begin
+      doc = YAML.safe_load(File.read(f), permitted_classes: [Date, Time], aliases: true) || {}
+    rescue StandardError => e
+      errors << "#{rel}: does not parse: #{e.message.lines.first.strip}"
+      next
+    end
+    steps = doc.is_a?(Hash) ? (doc.dig("runs", "steps") || []) : []
     steps.each_with_index do |s, i|
-      next unless s.is_a?(Hash) && s["run"]
-      next unless s["shell"].to_s =~ /\A(bash|sh)\b/
-      File.write(File.join(out, "#{File.dirname(f)}--step#{i + 1}.sh"), "#!/usr/bin/env bash\n" + s["run"])
+      next unless s.is_a?(Hash) && s.key?("run")
+      shell = s["shell"].to_s
+      kind = if shell =~ /(\A|\/)bash(\s|\z)/ then "bash"
+             elsif shell =~ /(\A|\/)sh(\s|\z)/ then "sh"
+             end
+      if kind.nil?
+        errors << "#{rel} step #{i + 1}: shell #{shell.inspect} is not bash or sh"
+        next
+      end
+      n += 1
+      name = "#{rel.tr("/", "_")}--step#{i + 1}.#{kind}"
+      File.write(File.join(out, name), "#!/bin/#{kind}\n" + s["run"].to_s)
     end
   end
-' "$tmp" "${actions[@]}"
-scripts=("$tmp"/*.sh)
+  File.write(File.join(out, ".count"), n.to_s)
+  unless errors.empty?
+    warn errors
+    exit 1
+  end
+' "$root" "$tmp"
+
+shopt -s nullglob
+scripts=("$tmp"/*.bash "$tmp"/*.sh)
 if [ ${#scripts[@]} -eq 0 ]; then
-  echo "no bash run blocks"
+  echo "ok: no composite run blocks under $root"
   exit 0
 fi
 cd "$tmp"
-shellcheck ./*.sh
-echo "ok: ${#scripts[@]} run blocks clean"
+for f in "${scripts[@]}"; do
+  case "$f" in
+    *.bash) shellcheck -s bash "$f" ;;
+    *.sh) shellcheck -s sh "$f" ;;
+  esac
+done
+echo "ok: $(cat .count) composite run blocks clean"

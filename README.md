@@ -27,18 +27,19 @@ replaces, what is intentionally not supported), and is tested by `.github/workfl
 
 ## Security rules
 
-Enforced by [`ci.yaml`](.github/workflows/ci.yaml) on every PR and push to `main`
-(actionlint, zizmor at medium+, shellcheck, and the guard below):
+What enforces each rule (`make verify`, run by [`ci.yaml`](.github/workflows/ci.yaml) on every PR
+and push to `main`), and what is left to review:
 
-- **Only our actions.** No `uses:` of anything outside this repo, anywhere, including tests. Tests use
-  `uses: ./<name>`; a workflow needing the repo checks it out with plain `git` (see any test workflow).
-  `hack/check-uses.sh` fails the build on any non-local `uses:`.
-- **No `${{ }}` in `run:`.** Pass inputs and contexts through `env:` and use `"$VAR"`. Every run block
-  starts with `set -euo pipefail`.
-- **Everything pinned.** Tools by version + sha256 from the upstream's published checksums; container
-  images by digest (`image@sha256:...`). Default versions are at least 7 days old.
-- **Secrets only via inputs**, never echoed; `::add-mask::` anything derived from one.
-- **Least privilege.** Workflows set `permissions: {}` at the top and grant per job.
+| Rule | Enforced by |
+|---|---|
+| **Only our actions.** In workflows, `uses:` only `./<name>`; inside an action file, no `uses:` at all (a composite's `./x` resolves against the caller's workspace). Tests check out the repo with plain `git`. | `hack/check-uses.sh` (parses the YAML, so quoted, flow-style and JSON forms are caught) |
+| **No `${{ }}` in `run:`**; inputs and contexts through `env:`. | zizmor (workflows), shellcheck SC2296 (composite run blocks) |
+| **Strict mode:** every bash run block starts with `set -euo pipefail`. | `hack/check-strict-mode.sh` |
+| **Shell quality:** every composite run block passes shellcheck (bash as bash, sh as POSIX sh; other shells refused). | `hack/shellcheck-actions.sh`, actionlint for workflows |
+| **Least privilege:** `permissions: {}` at the top, granted per job. | zizmor `excessive-permissions`; review |
+| **Tools pinned** by version and sha256 from the upstream's published checksums; signature checked where published; defaults at least 7 days old. | each installer's test workflow (wrong checksum must fail); ⚠️ the cooldown and "from the published checksums" are checked in review, not automatically |
+| **Images by digest** (`image@sha256:...`). | ⚠️ review only; `setup-buildx` refuses non-digest BuildKit images |
+| **Secrets only via inputs**, masked, never echoed or on a command line. | ⚠️ review only |
 
 ## How to call
 

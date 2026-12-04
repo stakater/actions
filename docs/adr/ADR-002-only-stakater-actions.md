@@ -19,7 +19,9 @@ Reloader Enterprise alone used 22 third-party action repositories.
   - local actions of the same repository (`./...`).
 - Nothing else, including GitHub-owned `actions/*` and `docker/*`: those are vendored
   or replaced here (ADR-003), so one rule covers everything.
-- This repository itself uses only local `uses:` (`hack/check-uses.sh`).
+- This repository itself uses only local `uses:` in workflows, and **no `uses:` at all
+  inside an action file**: in a composite action, `./x` resolves against the caller's
+  workspace, so it would run code the caller controls (`hack/check-uses.sh`).
 - The org-level allow-list enforces it (SA-9822, a human step).
 
 ## Consequences

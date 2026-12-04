@@ -1,15 +1,50 @@
 #!/usr/bin/env bash
-# "Only our actions" guard: fail if any YAML file under DIR (default: repo root) has a `uses:` that is
-# not a local `./` path. Stakater workflows may use only stakater/actions (SA-9916).
-# shortcut: matches block-style `uses:` lines only, not flow style `{uses: x}`; extend if that ever appears.
+# "Only our actions" guard (ADR-002). Parses every workflow (.github/workflows/*.y*ml) and
+# every action file (**/action.y*ml) under DIR (default: repo root) and checks each `uses`
+# key at any depth, whatever the YAML form (quoted keys, flow style, explicit keys, JSON):
+#   - in a workflow, a `uses` value must be a local path (./...);
+#   - in an action file, there must be no `uses` at all: inside a composite action, ./x
+#     resolves against the CALLER's workspace, so it would run code the caller controls.
+# A file that does not parse fails the check.
 set -euo pipefail
 root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
-bad=$(grep -rEn --include='*.yml' --include='*.yaml' --exclude-dir=.git \
-  '^[[:space:]]*(-[[:space:]]+)?uses:' "$root" \
-  | grep -Ev "uses:[[:space:]]*[\"']?\./" || true)
-if [ -n "$bad" ]; then
-  echo "::error::uses: of something outside this repository (only ./<name> is allowed):"
-  echo "$bad"
-  exit 1
-fi
-echo "ok: every uses: is local"
+
+ruby -ryaml -rdate -e '
+  root = ARGV[0]
+  files = Dir.glob(File.join(root, ".github", "workflows", "*.{yml,yaml}")) +
+          Dir.glob(File.join(root, "**", "action.{yml,yaml}"), File::FNM_DOTMATCH)
+  files.reject! { |f| f.split(File::SEPARATOR).include?(".git") }
+  bad = []
+  walk = lambda do |node, f, action|
+    case node
+    when Hash
+      node.each do |k, v|
+        if k.to_s.casecmp("uses").zero?
+          if action
+            bad << "#{f}: uses: #{v.inspect} (no uses: allowed inside an action)"
+          elsif !v.is_a?(String) || !v.start_with?("./")
+            bad << "#{f}: uses: #{v.inspect} (only ./<name> is allowed)"
+          end
+        end
+        walk.call(v, f, action)
+      end
+    when Array then node.each { |v| walk.call(v, f, action) }
+    end
+  end
+  files.sort.each do |f|
+    begin
+      doc = YAML.safe_load(File.read(f), permitted_classes: [Date, Time], aliases: true)
+    rescue StandardError => e
+      bad << "#{f}: does not parse: #{e.message.lines.first.strip}"
+      next
+    end
+    walk.call(doc, f.sub("#{root}/", ""), File.basename(f).start_with?("action."))
+  end
+  if bad.empty?
+    puts "ok: every uses: is local (#{files.size} files)"
+  else
+    puts "::error::uses: of something outside this repository:"
+    puts bad
+    exit 1
+  end
+' "$root"

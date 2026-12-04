@@ -11,7 +11,8 @@ must show each check can fail, on both runner architectures we use.
 ## Decision
 - `make verify` is the definition of done and CI runs exactly it: actionlint, zizmor at
   medium and above, shellcheck on scripts and composite run blocks, the only-local-uses
-  guard, and `hack/*_test.sh`. The Claude Code hook runs it after every edit.
+  guard, the strict-mode check, and `hack/*_test.sh`. Each `hack/` check is parsed from
+  YAML, not grepped, and fails closed on a file it cannot parse. The Claude Code hook runs it after every edit.
 - Each action has `.github/workflows/test-<name>.yaml`, run on every PR that touches it,
   on `ubuntu-24.04` and `ubuntu-24.04-arm` where it matters. Tests assert real
   behaviour and include **negative cases** (bogus version, wrong checksum, bad input)
@@ -21,6 +22,7 @@ must show each check can fail, on both runner architectures we use.
 - Tools in CI are installed by pinned version and checksum (`hack/install-tools.sh`).
 
 ## Consequences
-- \+ A green PR means every action ran for real on both architectures.
+- \+ A green PR means every action the PR touched ran for real (on both architectures where
+  it matters); action tests are path-filtered, so untouched actions did not run.
 - − Behaviour against real Slack, GHCR and the GitHub API is not tested; first real use
   of an action that writes (e.g. `ghcr-cleanup`) starts with `dry-run`.

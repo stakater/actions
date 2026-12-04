@@ -7,10 +7,15 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint:
     name: verify
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
     env:
@@ -50,4 +55,6 @@ jobs:
 
       # The same command a contributor runs locally (ADR-007, CLAUDE.md).
       - name: make verify
-        run: make verify
+        run: |
+          set -euo pipefail
+          make verify

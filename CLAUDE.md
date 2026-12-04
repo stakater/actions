@@ -81,8 +81,8 @@ or a check to make a failure go away.
 
 The ADR wins if this list and an ADR disagree.
 
-1. **Only local `uses:`** in this repo, including test workflows (ADR-002).
-   `hack/check-uses.sh` fails the build otherwise.
+1. **Only local `uses:`** in this repo's workflows, including tests, and **no `uses:` at
+   all inside an action file** (ADR-002). `hack/check-uses.sh` fails the build otherwise.
 2. **Every download is verified** against a checksum pinned in this repo, cross-checked
    with the upstream's published checksums, plus the upstream's signature where it
    publishes one. Container images are pinned by digest. An unknown version fails;
@@ -116,7 +116,7 @@ The ADR wins if this list and an ADR disagree.
 
 | Level | What | Where |
 |---|---|---|
-| Static | actionlint (with shellcheck on workflow run blocks), zizmor at medium+, shellcheck on `hack/*.sh` and on every `*/action.yml` run block, the only-local-`uses:` guard | `make verify`, CI job `verify` |
+| Static | actionlint (with shellcheck on workflow run blocks), zizmor at medium+, shellcheck on `hack/*.sh` and on every composite run block, the only-local-`uses:` guard, the strict-mode check | `make verify`, CI job `verify` |
 | Unit | each `hack/` script is shown to accept good input and reject bad input | `hack/*_test.sh`, run by `make test` |
 | Action | each action runs for real on `ubuntu-24.04` and `ubuntu-24.04-arm`: the right version installed, outputs set, and the negative cases (bogus version, wrong checksum, bad input) fail for the stated reason | `.github/workflows/test-<name>.yaml`, on every PR touching the action |
 
@@ -156,7 +156,8 @@ Rules:
 .github/workflows/ci.yaml         installs pinned tools, runs make verify
 .github/workflows/test-<name>.yaml  the action's tests (amd64 + arm64, negative cases)
 hack/install-tools.sh             pinned, checksum-verified actionlint, zizmor, shellcheck for CI
-hack/check-uses.sh                the only-local-uses guard
+hack/check-uses.sh                the only-local-uses guard (parses YAML)
+hack/check-strict-mode.sh         every bash run block starts with set -euo pipefail
 hack/shellcheck-actions.sh        shellcheck on composite run blocks (actionlint does not see them)
 hack/update-checksum.sh           prints the sha256 GitHub recorded for a release asset
 hack/vendor.sh                    vendors an upstream action at a tag (7-day cooldown, reproducible)

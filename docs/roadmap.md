@@ -25,9 +25,11 @@ in the repo, so that nobody builds from unreviewed decisions or chat history.*
 *As a contributor, I want one command that runs every check, the same in CI, and runs
 after every agent edit, so that "done but unverified" cannot happen.*
 - **Done:** `make verify` runs actionlint, zizmor (medium+), shellcheck on scripts and
-  composite run blocks, the only-local-uses guard and `hack/*_test.sh`; CI runs exactly
-  `make verify`; the verify hook runs it after edits; each `hack/` check has a test
-  showing it fails on bad input.
+  composite run blocks, the only-local-uses guard, the strict-mode check and
+  `hack/*_test.sh`; CI runs exactly `make verify`; the verify hook runs it after edits
+  in this repository only; each `hack/` check (check-uses, check-strict-mode,
+  shellcheck-actions, verify-hook) has a test showing it fails on bad input for the
+  stated reason.
 
 **Story A.1 — the repository checks itself** 🔨 *(approved 2026-12-04: "go fill it"; PR #1; planning: [a1-foundation](planning/a1-foundation.md))*
 *As the owner, I want CI that rejects any third-party `uses:` and any insecure workflow
