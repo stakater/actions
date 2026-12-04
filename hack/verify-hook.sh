@@ -15,7 +15,10 @@ case "$file" in
   *) exit 0 ;;
 esac
 
-repo="$(cd "$(dirname "$file")" 2> /dev/null && git rev-parse --show-toplevel 2> /dev/null || true)"
+dir="$(dirname "$file")"
+[ -d "$dir" ] || exit 0
+repo="$(cd "$dir" && git rev-parse --show-toplevel 2> /dev/null || true)"
+[ -n "$repo" ] || exit 0 # not in any git repository
 # Only this repository or one of its worktrees: they share the same common git dir.
 common() { (cd "$1" && cd "$(git rev-parse --git-common-dir)" && pwd); }
 [ "$(common "$repo")" = "$(common "$here")" ] || exit 0

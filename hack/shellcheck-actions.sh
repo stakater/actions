@@ -11,14 +11,19 @@ trap 'rm -rf "$tmp"' EXIT
 
 ruby -ryaml -rdate -e '
   root, out = ARGV
-  files = Dir.glob(File.join(root, "**", "action.{yml,yaml}"), File::FNM_DOTMATCH)
+  files = Dir.glob(File.join(root, "**", "action.{yml,yaml}"), File::FNM_DOTMATCH | File::FNM_CASEFOLD)
+  load_one = lambda do |f|
+    docs = YAML.load_stream(File.read(f)).compact
+    raise "#{docs.size} YAML documents; exactly one is allowed" if docs.size > 1
+    YAML.safe_load(File.read(f), permitted_classes: [Date, Time], aliases: true)
+  end
   files.reject! { |f| f.split(File::SEPARATOR).include?(".git") }
   errors = []
   n = 0
   files.sort.each do |f|
     rel = f.sub("#{root}/", "")
     begin
-      doc = YAML.safe_load(File.read(f), permitted_classes: [Date, Time], aliases: true) || {}
+      doc = load_one.call(f) || {}
     rescue StandardError => e
       errors << "#{rel}: does not parse: #{e.message.lines.first.strip}"
       next
@@ -35,8 +40,8 @@ ruby -ryaml -rdate -e '
         next
       end
       n += 1
-      name = "#{rel.tr("/", "_")}--step#{i + 1}.#{kind}"
-      File.write(File.join(out, name), "#!/bin/#{kind}\n" + s["run"].to_s)
+      name = "#{n}.#{kind}" # counter, not the path: two paths must never share a file
+      File.write(File.join(out, name), "#!/bin/#{kind}\n# #{rel} step #{i + 1}\n" + s["run"].to_s)
     end
   end
   File.write(File.join(out, ".count"), n.to_s)

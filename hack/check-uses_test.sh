@@ -34,5 +34,7 @@ expect_bad "upper-case key" "$wf" $'jobs:\n  j:\n    steps:\n      - USES: actio
 expect_bad "reusable workflow" "$wf" $'jobs:\n  j:\n    uses: org/repo/.github/workflows/x.yml@main' "org/repo"
 expect_bad "uses inside an action" "a/action.yml" $'runs:\n  using: composite\n  steps:\n    - uses: ./b' "no uses: allowed inside an action"
 expect_bad "nested action.yaml" "a/b/action.yaml" $'runs:\n  using: composite\n  steps:\n    - uses: x/y@v1' "no uses: allowed inside an action"
+expect_bad "second document" "$wf" $'jobs:\n  j:\n    steps:\n      - uses: ./x\n---\njobs:\n  k:\n    steps:\n      - uses: actions/checkout@v4' "exactly one is allowed"
+expect_bad "upper-case file name" "a/Action.YML" $'runs:\n  using: composite\n  steps:\n    - uses: x/y@v1' "no uses: allowed inside an action"
 expect_bad "does not parse" "$wf" $'jobs: [unclosed' "does not parse"
-echo "ok: check-uses.sh accepts ./ in workflows and rejects 11 other forms"
+echo "ok: check-uses.sh accepts ./ in workflows and rejects 13 other forms"

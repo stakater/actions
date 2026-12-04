@@ -11,8 +11,13 @@ root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 
 ruby -ryaml -rdate -e '
   root = ARGV[0]
-  files = Dir.glob(File.join(root, ".github", "workflows", "*.{yml,yaml}")) +
-          Dir.glob(File.join(root, "**", "action.{yml,yaml}"), File::FNM_DOTMATCH)
+  files = Dir.glob(File.join(root, ".github", "workflows", "*.{yml,yaml}"), File::FNM_CASEFOLD) +
+          Dir.glob(File.join(root, "**", "action.{yml,yaml}"), File::FNM_DOTMATCH | File::FNM_CASEFOLD)
+  load_one = lambda do |f|
+    docs = YAML.load_stream(File.read(f)).compact
+    raise "#{docs.size} YAML documents; exactly one is allowed" if docs.size > 1
+    YAML.safe_load(File.read(f), permitted_classes: [Date, Time], aliases: true)
+  end
   files.reject! { |f| f.split(File::SEPARATOR).include?(".git") }
   bad = []
   walk = lambda do |node, f, action|
@@ -33,12 +38,12 @@ ruby -ryaml -rdate -e '
   end
   files.sort.each do |f|
     begin
-      doc = YAML.safe_load(File.read(f), permitted_classes: [Date, Time], aliases: true)
+      doc = load_one.call(f)
     rescue StandardError => e
       bad << "#{f}: does not parse: #{e.message.lines.first.strip}"
       next
     end
-    walk.call(doc, f.sub("#{root}/", ""), File.basename(f).start_with?("action."))
+    walk.call(doc, f.sub("#{root}/", ""), File.basename(f).downcase.start_with?("action."))
   end
   if bad.empty?
     puts "ok: every uses: is local (#{files.size} files)"

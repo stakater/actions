@@ -20,4 +20,8 @@ git init -q "$t/other"
 touch "$t/other/x.sh" "$t/marker-absent"
 payload "$t/other/x.sh" | VERIFY_CMD="touch $t/ran" "$hook" 2> /dev/null
 [ ! -e "$t/ran" ] || { echo "FAIL: the hook ran verify in another repository" >&2; exit 1; }
+mkdir -p "$t/norepo" && touch "$t/norepo/y.sh"
+payload "$t/norepo/y.sh" | VERIFY_CMD="touch $t/ran2" "$hook" 2> /dev/null
+payload "/nonexistent/z.sh" | VERIFY_CMD="touch $t/ran2" "$hook" 2> /dev/null
+[ ! -e "$t/ran2" ] || { echo "FAIL: the hook ran verify for a file outside any repository" >&2; exit 1; }
 echo "ok: verify-hook.sh runs for this repo's checked files, skips docs and other repos, exits 2 on failure"

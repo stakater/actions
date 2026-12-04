@@ -23,5 +23,6 @@ action a/b/action.yaml bash 'echo $X'; expect bad "SC2086"
 action a/action.yml '/usr/bin/bash -e {0}' 'echo $X'; expect bad "SC2086"
 action a/action.yml sh '[[ -n "$X" ]] && echo y'; expect bad "SC3010"
 action a/action.yml pwsh 'Write-Host hi'; expect bad 'shell "pwsh" is not bash or sh'
+action a/b/action.yml bash 'echo $X'; action a_b/action.yml bash 'echo "$X"'; expect bad "SC2086"
 mkdir -p "$t/c/a" && printf 'runs: [unclosed\n' > "$t/c/a/action.yml"; expect bad "does not parse"
 echo "ok: shellcheck-actions.sh checks nested, action.yaml, sh as POSIX, and fails closed"

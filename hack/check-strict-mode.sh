@@ -7,8 +7,13 @@ root="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
 
 ruby -ryaml -rdate -e '
   root = ARGV[0]
-  files = Dir.glob(File.join(root, ".github", "workflows", "*.{yml,yaml}")) +
-          Dir.glob(File.join(root, "**", "action.{yml,yaml}"), File::FNM_DOTMATCH)
+  files = Dir.glob(File.join(root, ".github", "workflows", "*.{yml,yaml}"), File::FNM_CASEFOLD) +
+          Dir.glob(File.join(root, "**", "action.{yml,yaml}"), File::FNM_DOTMATCH | File::FNM_CASEFOLD)
+  load_one = lambda do |f|
+    docs = YAML.load_stream(File.read(f)).compact
+    raise "#{docs.size} YAML documents; exactly one is allowed" if docs.size > 1
+    YAML.safe_load(File.read(f), permitted_classes: [Date, Time], aliases: true)
+  end
   files.reject! { |f| f.split(File::SEPARATOR).include?(".git") }
   bad = []
   n = 0
@@ -26,13 +31,13 @@ ruby -ryaml -rdate -e '
   files.sort.each do |f|
     rel = f.sub("#{root}/", "")
     begin
-      doc = YAML.safe_load(File.read(f), permitted_classes: [Date, Time], aliases: true) || {}
+      doc = load_one.call(f) || {}
     rescue StandardError => e
       bad << "#{rel}: does not parse: #{e.message.lines.first.strip}"
       next
     end
     next unless doc.is_a?(Hash)
-    if File.basename(f).start_with?("action.")
+    if File.basename(f).downcase.start_with?("action.")
       check.call(doc.dig("runs", "steps"), rel, false)
     else
       (doc["jobs"] || {}).each { |name, job| check.call(job.is_a?(Hash) ? job["steps"] : nil, "#{rel} job #{name}", true) }
