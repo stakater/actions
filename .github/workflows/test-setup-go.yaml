@@ -1,0 +1,167 @@
+name: test-setup-go
+
+on:
+  pull_request:
+    paths: ['setup-go/**', '.github/workflows/test-setup-go.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Exact go-version
+        id: exact
+        uses: ./setup-go
+        with:
+          go-version: '1.26.11'
+      - name: Assert exact go-version
+        env:
+          OUT: ${{ steps.exact.outputs.go-version }}
+        run: |
+          set -euo pipefail
+          arch=$(case "$RUNNER_ARCH" in X64) echo amd64 ;; ARM64) echo arm64 ;; esac)
+          test "$OUT" = 1.26.11
+          go version
+          grep -qx "go version go1.26.11 linux/$arch" <<<"$(go version)"
+          test "$GOTOOLCHAIN" = local
+          test "$(go env GOROOT)" = "$RUNNER_TEMP/go-1.26.11/go"
+
+      - name: go-version-file with toolchain directive
+        id: toolchain
+        uses: ./setup-go
+        with:
+          go-version-file: setup-go/testdata/toolchain/go.mod
+      - name: Assert toolchain directive wins and hello-world builds
+        env:
+          OUT: ${{ steps.toolchain.outputs.go-version }}
+        run: |
+          set -euo pipefail
+          test "$OUT" = 1.26.11
+          grep -q ' go1.26.11 ' <<<"$(go version)"
+          cd setup-go/testdata/toolchain
+          go build -o "$RUNNER_TEMP/hello" .
+          test "$("$RUNNER_TEMP/hello")" = "hello, stakater"
+
+      - name: go-version-file with a bare minor go directive
+        id: minor
+        uses: ./setup-go
+        with:
+          go-version-file: setup-go/testdata/minor/go.mod
+      - name: Assert go 1.26 resolves to the latest 1.26.x
+        env:
+          OUT: ${{ steps.minor.outputs.go-version }}
+        run: |
+          set -euo pipefail
+          latest=$(curl -sSfL --retry 3 'https://go.dev/dl/?mode=json&include=all' |
+            jq -r '[.[] | select(.stable and (.version | startswith("go1.26."))) | .version | ltrimstr("go1.26.") | tonumber] | max')
+          test "$OUT" = "1.26.$latest"
+          grep -q " go1.26.$latest " <<<"$(go version)"
+
+      - name: go-version wins over go-version-file
+        id: both
+        uses: ./setup-go
+        with:
+          go-version: '1.25.14'
+          go-version-file: setup-go/testdata/toolchain/go.mod
+      - name: Assert go-version wins
+        env:
+          OUT: ${{ steps.both.outputs.go-version }}
+        run: |
+          set -euo pipefail
+          test "$OUT" = 1.25.14
+          grep -q ' go1.25.14 ' <<<"$(go version)"
+
+      - name: GOTOOLCHAIN=local refuses to download a newer toolchain
+        run: |
+          set -euo pipefail
+          mod=$(mktemp -d)
+          printf 'module example.com/x\n\ngo 1.99.0\n' >"$mod/go.mod"
+          printf 'package main\n\nfunc main() {}\n' >"$mod/main.go"
+          if (cd "$mod" && go build . 2>"$mod/err"); then echo "go build should have failed"; exit 1; fi
+          cat "$mod/err"
+          grep -q 'requires go >= 1.99.0' "$mod/err"
+
+      # Direct calls of setup.sh, so each failure's reason can be asserted. GITHUB_* files are
+      # redirected so these runs do not change PATH/env for later steps.
+      - name: Failure cases fail for the right reason
+        run: |
+          set -euo pipefail
+          export GITHUB_PATH="$RUNNER_TEMP/neg.path" GITHUB_ENV="$RUNNER_TEMP/neg.env" GITHUB_OUTPUT="$RUNNER_TEMP/neg.out"
+          GO_SHA256=$(yq '.runs.steps[0].env.GO_SHA256' setup-go/action.yml)
+          export GO_SHA256
+          fake="$RUNNER_TEMP/fake-bin"
+          mkdir -p "$fake"
+          ln -sf "$PWD/setup-go/testdata/fake-curl.sh" "$fake/curl"
+          echo junk >"$RUNNER_TEMP/junk"
+          z=$(printf '0%.0s' {1..64})
+          expect_fail() {
+            local want=$1 out
+            shift
+            if out=$(env "$@" setup-go/setup.sh 2>&1); then
+              printf '%s\n' "$out"
+              echo "FAIL: succeeded, expected: $want"
+              return 1
+            fi
+            printf '%s\n' "$out"
+            grep -Eq "^::error title=setup-go::.*($want)" <<<"$out" || { echo "FAIL: reason is not: $want"; return 1; }
+            echo "PASS: $want"
+          }
+          expect_fail 'set go-version or go-version-file'
+          expect_fail 'is not a Go release listed on go\.dev' INPUT_GO_VERSION=1.26.999
+          expect_fail "invalid Go version 'banana'" INPUT_GO_VERSION=banana
+          expect_fail 'ranges such as' INPUT_GO_VERSION='~1.18'
+          expect_fail 'ranges such as' INPUT_GO_VERSION='1.x'
+          expect_fail 'go-version-file not found: nope/go\.mod' INPUT_GO_VERSION_FILE=nope/go.mod
+          expect_fail 'no toolchain or go directive' INPUT_GO_VERSION_FILE=setup-go/testdata/nodirective/go.mod
+          expect_fail 'does not match the pinned one \(0{64}\)' INPUT_GO_VERSION=1.26.10 \
+            "GO_SHA256=go1.26.10.linux-amd64.tar.gz=$z"$'\n'"go1.26.10.linux-arm64.tar.gz=$z"
+          expect_fail 'sha256 mismatch for downloaded go1\.26\.11' INPUT_GO_VERSION=1.26.11 PATH="$fake:$PATH" \
+            'FAKE_URL_RE=/dl/go1\.26\.11\.linux-[a-z0-9]+\.tar\.gz$' FAKE_BODY="$RUNNER_TEMP/junk"
+          expect_fail 'network error \(curl exit 6\)' INPUT_GO_VERSION=1.26.11 PATH="$fake:$PATH" \
+            'FAKE_URL_RE=mode=json' FAKE_EXIT=6
+          # Raw input with a newline must not inject a second workflow command.
+          out=$(env INPUT_GO_VERSION=$'1.26\n::error::injected' setup-go/setup.sh 2>&1) && exit 1
+          printf '%s\n' "$out"
+          if grep -q '^::error::injected' <<<"$out"; then echo "FAIL: newline in input reached the log"; exit 1; fi
+
+      - name: go.mod parsing and GOTOOLCHAIN=local inside the action
+        run: |
+          set -euo pipefail
+          export GITHUB_PATH="$RUNNER_TEMP/pos.path" GITHUB_ENV="$RUNNER_TEMP/pos.env" GITHUB_OUTPUT="$RUNNER_TEMP/pos.out"
+          # toolchain older than go (and CRLF line ends): the go directive wins, like Go.
+          env INPUT_GO_VERSION_FILE=setup-go/testdata/oldtoolchain/go.mod setup-go/setup.sh
+          grep -qx 'go-version=1.26.11' "$GITHUB_OUTPUT"
+          # A large go.mod must not hit SIGPIPE (exit 141) in the parser.
+          big="$RUNNER_TEMP/big"
+          mkdir -p "$big"
+          { printf 'module example.com/big\n\ngo 1.26.11\n'; seq -f '// filler line %g' 1 200000; } >"$big/go.mod"
+          : >"$GITHUB_OUTPUT"
+          env INPUT_GO_VERSION_FILE="$big/go.mod" setup-go/setup.sh
+          grep -qx 'go-version=1.26.11' "$GITHUB_OUTPUT"
+          # The caller's working directory asks for toolchain go1.99.1: the action's own go commands must not switch.
+          dir=setup-go/testdata/newertoolchain
+          (cd "$dir" && env -u GOTOOLCHAIN INPUT_GO_VERSION=1.26.11 ../../setup.sh)
+          # ...and that go.mod really would make a plain go command try to switch.
+          if (cd "$dir" && GOTOOLCHAIN=auto "$RUNNER_TEMP/go-1.26.11/go/bin/go" env GOPATH); then
+            echo "FAIL: expected go to try go1.99.1"
+            exit 1
+          fi

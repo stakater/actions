@@ -1,0 +1,88 @@
+name: test-setup-goreleaser
+
+on:
+  pull_request:
+    paths: ['setup-goreleaser/**', 'setup-go/testdata/fake-curl.sh', '.github/workflows/test-setup-goreleaser.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Default version
+        id: default
+        uses: ./setup-goreleaser
+      - name: Assert default version
+        env:
+          OUT: ${{ steps.default.outputs.version }}
+        run: |
+          set -euo pipefail
+          test "$OUT" = 2.20.3
+          goreleaser --version
+          grep -Eq '^GitVersion: +2\.20\.3$' <<<"$(goreleaser --version)"
+          test "$(command -v goreleaser)" = "$RUNNER_TEMP/goreleaser-2.20.3/bin/goreleaser"
+          goreleaser check --help >/dev/null
+
+      # Direct calls of setup.sh, so each failure's reason can be asserted. GITHUB_* files are
+      # redirected so these runs do not change PATH/env for later steps.
+      - name: Failure cases fail for the right reason
+        run: |
+          set -euo pipefail
+          export GITHUB_PATH="$RUNNER_TEMP/neg.path" GITHUB_ENV="$RUNNER_TEMP/neg.env" GITHUB_OUTPUT="$RUNNER_TEMP/neg.out"
+          for v in GORELEASER_SHA256 COSIGN_VERSION COSIGN_SHA256; do
+            export "$v=$(yq ".runs.steps[0].env.$v" setup-goreleaser/action.yml)"
+          done
+          fake="$RUNNER_TEMP/fake-bin"
+          mkdir -p "$fake"
+          ln -sf "$PWD/setup-go/testdata/fake-curl.sh" "$fake/curl"
+          echo junk >"$RUNNER_TEMP/junk"
+          # A real bundle, but for another release: wrong certificate identity and wrong content.
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/other.sigstore.json" \
+            https://github.com/goreleaser/goreleaser/releases/download/v2.20.2/checksums.txt.sigstore.json
+          z=$(printf '0%.0s' {1..64})
+          expect_fail() {
+            local want=$1 out
+            shift
+            if out=$(env "$@" setup-goreleaser/setup.sh 2>&1); then
+              printf '%s\n' "$out"
+              echo "FAIL: succeeded, expected: $want"
+              return 1
+            fi
+            printf '%s\n' "$out"
+            grep -Eq "^::error title=setup-goreleaser::.*($want)" <<<"$out" || { echo "FAIL: reason is not: $want"; return 1; }
+            echo "PASS: $want"
+          }
+          expect_fail 'is not pinned: add its checksum to setup-goreleaser/action\.yml' INPUT_VERSION=2.20.2
+          expect_fail 'latest and ranges are not supported' INPUT_VERSION=latest
+          expect_fail 'latest and ranges are not supported' INPUT_VERSION='~2.20'
+          expect_fail 'not found \(HTTP 404' INPUT_VERSION=2.20.999 \
+            "GORELEASER_SHA256=2.20.999/goreleaser_Linux_x86_64.tar.gz=$z"$'\n'"2.20.999/goreleaser_Linux_arm64.tar.gz=$z"
+          expect_fail 'sha256 mismatch for downloaded cosign' INPUT_VERSION=2.20.3 \
+            "COSIGN_SHA256=$COSIGN_VERSION/cosign-linux-amd64=$z"$'\n'"$COSIGN_VERSION/cosign-linux-arm64=$z"
+          expect_fail 'cosign signature on checksums\.txt of GoReleaser v2\.20\.3 did not verify' INPUT_VERSION=2.20.3 \
+            PATH="$fake:$PATH" 'FAKE_URL_RE=/v2\.20\.3/checksums\.txt\.sigstore\.json$' FAKE_BODY="$RUNNER_TEMP/other.sigstore.json"
+          expect_fail 'does not match the pinned one \(0{64}\)' INPUT_VERSION=2.20.3 \
+            "GORELEASER_SHA256=2.20.3/goreleaser_Linux_x86_64.tar.gz=$z"$'\n'"2.20.3/goreleaser_Linux_arm64.tar.gz=$z"
+          expect_fail 'sha256 mismatch for downloaded goreleaser_Linux' INPUT_VERSION=2.20.3 \
+            PATH="$fake:$PATH" 'FAKE_URL_RE=/goreleaser_Linux_[a-z0-9_]+\.tar\.gz$' FAKE_BODY="$RUNNER_TEMP/junk"
+          expect_fail 'network error \(curl exit 6\)' INPUT_VERSION=2.20.3 \
+            PATH="$fake:$PATH" 'FAKE_URL_RE=/checksums\.txt$' FAKE_EXIT=6

@@ -1,0 +1,36 @@
+name: setup-goreleaser
+description: >-
+  Install GoReleaser from its GitHub release, verified by a cosign-checked checksums.txt and a pinned sha256.
+  Stakater replacement for goreleaser/goreleaser-action; run `goreleaser ...` in a later step.
+inputs:
+  version:
+    description: GoReleaser version, e.g. 2.20.3 (a leading v is accepted). Must be in GORELEASER_SHA256 below.
+    required: false
+    # renovate: datasource=github-releases depName=goreleaser/goreleaser
+    default: '2.20.3'
+outputs:
+  version:
+    description: The GoReleaser version installed, e.g. 2.20.3.
+    value: ${{ steps.install.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        # "<version>/<asset>=<sha256>" from the cosign-verified checksums.txt of each release (checked 2026-12-04).
+        # Renovate bumps the version only: add the new lines (hack/update-checksum.sh) in the same PR.
+        GORELEASER_SHA256: |
+          2.20.3/goreleaser_Linux_x86_64.tar.gz=a36d5d7d07a5e538e052cef2a9f93f1cd4af493cf5a3712b9177c1ebe360f0e7
+          2.20.3/goreleaser_Linux_arm64.tar.gz=cfce0afc7bcc14447df211cc10c0012cfc395646070bcf23e840b16cbce6d204
+        # Same cosign as setup-cosign. Checksums from its cosign_checksums.txt, whose sigstore bundle was verified
+        # (keyless@projectsigstore.iam.gserviceaccount.com, https://accounts.google.com) on 2026-12-04.
+        # renovate: datasource=github-releases depName=sigstore/cosign
+        COSIGN_VERSION: v3.1.6
+        COSIGN_SHA256: |
+          v3.1.6/cosign-linux-amd64=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
+          v3.1.6/cosign-linux-arm64=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/setup.sh"
