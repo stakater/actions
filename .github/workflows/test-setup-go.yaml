@@ -1,0 +1,128 @@
+name: test-setup-go
+
+on:
+  pull_request:
+    paths: ['setup-go/**', '.github/workflows/test-setup-go.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Exact go-version
+        id: exact
+        uses: ./setup-go
+        with:
+          go-version: '1.26.11'
+      - name: Assert exact go-version
+        env:
+          OUT: ${{ steps.exact.outputs.go-version }}
+        run: |
+          set -euo pipefail
+          arch=$(case "$RUNNER_ARCH" in X64) echo amd64 ;; ARM64) echo arm64 ;; esac)
+          test "$OUT" = 1.26.11
+          go version
+          grep -qx "go version go1.26.11 linux/$arch" <<<"$(go version)"
+          test "$GOTOOLCHAIN" = local
+          test "$(go env GOROOT)" = "$RUNNER_TEMP/go-1.26.11/go"
+
+      - name: go-version-file with toolchain directive
+        id: toolchain
+        uses: ./setup-go
+        with:
+          go-version-file: setup-go/testdata/toolchain/go.mod
+      - name: Assert toolchain directive wins and hello-world builds
+        env:
+          OUT: ${{ steps.toolchain.outputs.go-version }}
+        run: |
+          set -euo pipefail
+          test "$OUT" = 1.26.11
+          grep -q ' go1.26.11 ' <<<"$(go version)"
+          cd setup-go/testdata/toolchain
+          go build -o "$RUNNER_TEMP/hello" .
+          test "$("$RUNNER_TEMP/hello")" = "hello, stakater"
+
+      - name: go-version-file with a bare minor go directive
+        id: minor
+        uses: ./setup-go
+        with:
+          go-version-file: setup-go/testdata/minor/go.mod
+      - name: Assert go 1.26 resolves to the latest 1.26.x
+        env:
+          OUT: ${{ steps.minor.outputs.go-version }}
+        run: |
+          set -euo pipefail
+          latest=$(curl -sSfL --retry 3 'https://go.dev/dl/?mode=json&include=all' |
+            jq -r '[.[] | select(.stable and (.version | startswith("go1.26."))) | .version | ltrimstr("go1.26.") | tonumber] | max')
+          test "$OUT" = "1.26.$latest"
+          grep -q " go1.26.$latest " <<<"$(go version)"
+
+      - name: go-version wins over go-version-file
+        id: both
+        uses: ./setup-go
+        with:
+          go-version: '1.25.14'
+          go-version-file: setup-go/testdata/toolchain/go.mod
+      - name: Assert go-version wins
+        env:
+          OUT: ${{ steps.both.outputs.go-version }}
+        run: |
+          set -euo pipefail
+          test "$OUT" = 1.25.14
+          grep -q ' go1.25.14 ' <<<"$(go version)"
+
+      - name: GOTOOLCHAIN=local refuses to download a newer toolchain
+        run: |
+          set -euo pipefail
+          mod=$(mktemp -d)
+          printf 'module example.com/x\n\ngo 1.99.0\n' >"$mod/go.mod"
+          printf 'package main\n\nfunc main() {}\n' >"$mod/main.go"
+          if (cd "$mod" && go build . 2>"$mod/err"); then echo "go build should have failed"; exit 1; fi
+          cat "$mod/err"
+          grep -q 'requires go >= 1.99.0' "$mod/err"
+
+      - name: Bogus version (must fail)
+        id: bogus
+        continue-on-error: true
+        uses: ./setup-go
+        with:
+          go-version: '1.26.999'
+      - name: Corrupt the pinned checksum for 1.26.10
+        run: |
+          set -euo pipefail
+          sed -i -E 's/(\[go1\.26\.10\.linux-(amd64|arm64)\.tar\.gz\]=)[0-9a-f]{64}/\1'"$(printf '0%.0s' {1..64})"'/' setup-go/setup.sh
+          grep -q '\[go1.26.10.linux-amd64.tar.gz\]=0000' setup-go/setup.sh
+      - name: Pinned checksum mismatch (must fail)
+        id: mismatch
+        continue-on-error: true
+        uses: ./setup-go
+        with:
+          go-version: '1.26.10'
+      - name: Assert failure cases failed
+        env:
+          BOGUS: ${{ steps.bogus.outcome }}
+          MISMATCH: ${{ steps.mismatch.outcome }}
+        run: |
+          set -euo pipefail
+          git checkout -- setup-go/setup.sh
+          test "$BOGUS" = failure
+          test "$MISMATCH" = failure

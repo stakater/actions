@@ -1,0 +1,23 @@
+name: setup-goreleaser
+description: >-
+  Install GoReleaser from its GitHub release, verified by a cosign-checked checksums.txt.
+  Stakater replacement for goreleaser/goreleaser-action; run `goreleaser ...` in a later step.
+inputs:
+  version:
+    description: GoReleaser version, e.g. 2.20.3 (a leading v is accepted). `latest` is not supported on purpose.
+    required: false
+    default: '2.20.3'
+outputs:
+  version:
+    description: The GoReleaser version installed, e.g. 2.20.3.
+    value: ${{ steps.install.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/setup.sh"

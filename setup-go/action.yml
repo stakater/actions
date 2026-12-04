@@ -1,0 +1,28 @@
+name: setup-go
+description: >-
+  Install a Go toolchain from go.dev, verified by sha256, with GOTOOLCHAIN=local and no caching.
+  Stakater replacement for actions/setup-go.
+inputs:
+  go-version:
+    description: Go version, e.g. 1.26.11, or 1.26 for the latest stable 1.26.x. Wins over go-version-file when both are set.
+    required: false
+    default: ''
+  go-version-file:
+    description: Path to go.mod (or go.work). Uses its toolchain directive if present, else its go directive.
+    required: false
+    default: ''
+outputs:
+  go-version:
+    description: The Go version installed, e.g. 1.26.11.
+    value: ${{ steps.install.outputs.go-version }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        INPUT_GO_VERSION: ${{ inputs.go-version }}
+        INPUT_GO_VERSION_FILE: ${{ inputs.go-version-file }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/setup.sh"
