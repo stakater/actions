@@ -14,7 +14,9 @@ lint-workflows-security: ## zizmor, fail on medium and above
 	zizmor --offline --min-severity medium .
 
 lint-shell: ## shellcheck on every shell script (*.sh or a bash/sh shebang) and every composite run block (**/action.y*ml)
-	hack/shell-files.sh | xargs -0 shellcheck
+	hack/shell-files.sh > .shell-files.tmp
+	xargs -0 shellcheck -- < .shell-files.tmp
+	@rm -f .shell-files.tmp
 	hack/shellcheck-actions.sh
 
 check-uses: ## fail on any uses: that is not local, or any uses: inside an action (ADR-002)

@@ -24,4 +24,12 @@ mkdir -p "$t/norepo" && touch "$t/norepo/y.sh"
 payload "$t/norepo/y.sh" | VERIFY_CMD="touch $t/ran2" "$hook" 2> /dev/null
 payload "/nonexistent/z.sh" | VERIFY_CMD="touch $t/ran2" "$hook" 2> /dev/null
 [ ! -e "$t/ran2" ] || { echo "FAIL: the hook ran verify for a file outside any repository" >&2; exit 1; }
-echo "ok: verify-hook.sh runs for this repo's checked files, skips docs and other repos, exits 2 on failure"
+mkdir -p "$here/../.hooktest"
+printf '#!/usr/bin/env bash\necho hi\n' > "$here/../.hooktest/gh"
+printf 'plain text\n' > "$here/../.hooktest/notes"
+payload "$here/../.hooktest/gh" | VERIFY_CMD="touch $t/ran3" "$hook" 2> /dev/null
+payload "$here/../.hooktest/notes" | VERIFY_CMD="touch $t/ran4" "$hook" 2> /dev/null
+rm -f "$here/../.hooktest/gh" "$here/../.hooktest/notes" && rmdir "$here/../.hooktest"
+[ -e "$t/ran3" ] || { echo "FAIL: the hook skipped an extensionless shell script" >&2; exit 1; }
+[ ! -e "$t/ran4" ] || { echo "FAIL: the hook ran for a non-script file" >&2; exit 1; }
+echo "ok: verify-hook.sh runs for this repo's checked files, skips docs and other repos, covers extensionless scripts, exits 2 on failure"
