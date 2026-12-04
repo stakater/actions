@@ -2,7 +2,7 @@ name: test-setup-goreleaser
 
 on:
   pull_request:
-    paths: ['setup-goreleaser/**', '.github/workflows/test-setup-goreleaser.yaml']
+    paths: ['setup-goreleaser/**', 'setup-go/testdata/fake-curl.sh', '.github/workflows/test-setup-goreleaser.yaml']
   workflow_dispatch:
 
 permissions: {}
@@ -42,50 +42,47 @@ jobs:
           test "$(command -v goreleaser)" = "$RUNNER_TEMP/goreleaser-2.20.3/bin/goreleaser"
           goreleaser check --help >/dev/null
 
-      - name: Unpinned version with a leading v (cosign-verified checksums.txt only)
-        id: unpinned
-        uses: ./setup-goreleaser
-        with:
-          version: v2.20.2
-      - name: Assert unpinned version
-        env:
-          OUT: ${{ steps.unpinned.outputs.version }}
+      # Direct calls of setup.sh, so each failure's reason can be asserted. GITHUB_* files are
+      # redirected so these runs do not change PATH/env for later steps.
+      - name: Failure cases fail for the right reason
         run: |
           set -euo pipefail
-          test "$OUT" = 2.20.2
-          grep -Eq '^GitVersion: +2\.20\.2$' <<<"$(goreleaser --version)"
-
-      - name: Bogus version (must fail)
-        id: bogus
-        continue-on-error: true
-        uses: ./setup-goreleaser
-        with:
-          version: '2.20.999'
-      - name: latest (must fail)
-        id: latest
-        continue-on-error: true
-        uses: ./setup-goreleaser
-        with:
-          version: latest
-      - name: Corrupt the pinned checksum for 2.20.3
-        run: |
-          set -euo pipefail
-          sed -i -E 's/(\[2\.20\.3\/goreleaser_Linux_[a-z0-9_]+\.tar\.gz\]=)[0-9a-f]{64}/\1'"$(printf '0%.0s' {1..64})"'/' setup-goreleaser/setup.sh
-          grep -q '\[2.20.3/goreleaser_Linux_x86_64.tar.gz\]=0000' setup-goreleaser/setup.sh
-      - name: Pinned checksum mismatch (must fail)
-        id: mismatch
-        continue-on-error: true
-        uses: ./setup-goreleaser
-        with:
-          version: '2.20.3'
-      - name: Assert failure cases failed
-        env:
-          BOGUS: ${{ steps.bogus.outcome }}
-          LATEST: ${{ steps.latest.outcome }}
-          MISMATCH: ${{ steps.mismatch.outcome }}
-        run: |
-          set -euo pipefail
-          git checkout -- setup-goreleaser/setup.sh
-          test "$BOGUS" = failure
-          test "$LATEST" = failure
-          test "$MISMATCH" = failure
+          export GITHUB_PATH="$RUNNER_TEMP/neg.path" GITHUB_ENV="$RUNNER_TEMP/neg.env" GITHUB_OUTPUT="$RUNNER_TEMP/neg.out"
+          for v in GORELEASER_SHA256 COSIGN_VERSION COSIGN_SHA256; do
+            export "$v=$(yq ".runs.steps[0].env.$v" setup-goreleaser/action.yml)"
+          done
+          fake="$RUNNER_TEMP/fake-bin"
+          mkdir -p "$fake"
+          ln -sf "$PWD/setup-go/testdata/fake-curl.sh" "$fake/curl"
+          echo junk >"$RUNNER_TEMP/junk"
+          # A real bundle, but for another release: wrong certificate identity and wrong content.
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/other.sigstore.json" \
+            https://github.com/goreleaser/goreleaser/releases/download/v2.20.2/checksums.txt.sigstore.json
+          z=$(printf '0%.0s' {1..64})
+          expect_fail() {
+            local want=$1 out
+            shift
+            if out=$(env "$@" setup-goreleaser/setup.sh 2>&1); then
+              printf '%s\n' "$out"
+              echo "FAIL: succeeded, expected: $want"
+              return 1
+            fi
+            printf '%s\n' "$out"
+            grep -Eq "^::error title=setup-goreleaser::.*($want)" <<<"$out" || { echo "FAIL: reason is not: $want"; return 1; }
+            echo "PASS: $want"
+          }
+          expect_fail 'is not pinned: add its checksum to setup-goreleaser/action\.yml' INPUT_VERSION=2.20.2
+          expect_fail 'latest and ranges are not supported' INPUT_VERSION=latest
+          expect_fail 'latest and ranges are not supported' INPUT_VERSION='~2.20'
+          expect_fail 'not found \(HTTP 404' INPUT_VERSION=2.20.999 \
+            "GORELEASER_SHA256=2.20.999/goreleaser_Linux_x86_64.tar.gz=$z"$'\n'"2.20.999/goreleaser_Linux_arm64.tar.gz=$z"
+          expect_fail 'sha256 mismatch for downloaded cosign' INPUT_VERSION=2.20.3 \
+            "COSIGN_SHA256=$COSIGN_VERSION/cosign-linux-amd64=$z"$'\n'"$COSIGN_VERSION/cosign-linux-arm64=$z"
+          expect_fail 'cosign signature on checksums\.txt of GoReleaser v2\.20\.3 did not verify' INPUT_VERSION=2.20.3 \
+            PATH="$fake:$PATH" 'FAKE_URL_RE=/v2\.20\.3/checksums\.txt\.sigstore\.json$' FAKE_BODY="$RUNNER_TEMP/other.sigstore.json"
+          expect_fail 'does not match the pinned one \(0{64}\)' INPUT_VERSION=2.20.3 \
+            "GORELEASER_SHA256=2.20.3/goreleaser_Linux_x86_64.tar.gz=$z"$'\n'"2.20.3/goreleaser_Linux_arm64.tar.gz=$z"
+          expect_fail 'sha256 mismatch for downloaded goreleaser_Linux' INPUT_VERSION=2.20.3 \
+            PATH="$fake:$PATH" 'FAKE_URL_RE=/goreleaser_Linux_[a-z0-9_]+\.tar\.gz$' FAKE_BODY="$RUNNER_TEMP/junk"
+          expect_fail 'network error \(curl exit 6\)' INPUT_VERSION=2.20.3 \
+            PATH="$fake:$PATH" 'FAKE_URL_RE=/checksums\.txt$' FAKE_EXIT=6

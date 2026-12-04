@@ -1,30 +1,34 @@
 #!/usr/bin/env bash
-# Install GoReleaser: pinned cosign verifies the signature on checksums.txt, then sha256 of the tarball.
-# Trust model: see README.md.
+# Install GoReleaser: pinned cosign verifies the signature on checksums.txt, whose entry must equal the
+# pinned sha256, then sha256 of the tarball. Trust model: see README.md.
+# Env (from action.yml): INPUT_VERSION, GORELEASER_SHA256, COSIGN_VERSION, COSIGN_SHA256.
 set -euo pipefail
 
-COSIGN_VERSION=3.1.6
-# From https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign_checksums.txt, whose sigstore
-# bundle was verified (identity keyless@projectsigstore.iam.gserviceaccount.com) on 2026-12-04.
-declare -A COSIGN_SHA256=(
-  [amd64]=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6
-  [arm64]=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334
-)
-# Pinned GoReleaser checksums (from its signed checksums.txt, verified 2026-12-04). A listed file must also
-# match the checksums.txt downloaded at run time.
-declare -A PINNED=(
-  [2.20.3/goreleaser_Linux_x86_64.tar.gz]=a36d5d7d07a5e538e052cef2a9f93f1cd4af493cf5a3712b9177c1ebe360f0e7
-  [2.20.3/goreleaser_Linux_arm64.tar.gz]=cfce0afc7bcc14447df211cc10c0012cfc395646070bcf23e840b16cbce6d204
-)
-
 die() {
-  echo "::error title=setup-goreleaser::$*"
+  local m="${*//[$'\r\n']/ }"
+  echo "::error title=setup-goreleaser::${m//%/%25}"
   exit 1
 }
-fetch() { curl -sSfL --retry 3 --proto '=https' --tlsv1.2 -o "$1" "$2"; }
+trap 'echo "::error title=setup-goreleaser::unexpected failure at setup-goreleaser/setup.sh line $LINENO"' ERR
+
+# fetch URL FILE: 0 on success, 4 on HTTP 404; dies on any other HTTP or network error.
+fetch() {
+  local code rc=0
+  code=$(curl -sSL --retry 3 --proto '=https' --tlsv1.2 -w '%{http_code}' -o "$2" "$1") || rc=$?
+  [[ "$code" == 404 ]] && return 4
+  [[ $rc -eq 0 && "$code" == 2* ]] && return 0
+  [[ "$code" =~ ^[1-9] ]] && die "download of $1 failed: HTTP $code"
+  die "download of $1 failed: network error (curl exit $rc)"
+}
+
+# lookup KEY TABLE: the sha256 for KEY in "<key>=<sha256>" lines, or empty.
+lookup() { awk -F= -v k="$1" '{ gsub(/[ \t]/, "") } $1 == k { print $2 }' <<<"$2"; }
 
 version="${INPUT_VERSION#v}"
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "version must be X.Y.Z (got '${INPUT_VERSION}'); latest is not supported"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+  die "version must be X.Y.Z (got '${INPUT_VERSION:0:40}'); latest and ranges are not supported"
+cosign_version="${COSIGN_VERSION:-}"
+cosign_version="v${cosign_version#v}"
 
 case "${RUNNER_OS:-}/${RUNNER_ARCH:-}" in
   Linux/X64) arch=amd64 asset=goreleaser_Linux_x86_64.tar.gz ;;
@@ -32,17 +36,25 @@ case "${RUNNER_OS:-}/${RUNNER_ARCH:-}" in
   *) die "unsupported runner ${RUNNER_OS:-?}/${RUNNER_ARCH:-?}: only Linux X64 and ARM64" ;;
 esac
 
+pinned=$(lookup "$version/$asset" "${GORELEASER_SHA256:-}")
+[[ "$pinned" =~ ^[0-9a-f]{64}$ ]] ||
+  die "GoReleaser $version ($asset) is not pinned: add its checksum to setup-goreleaser/action.yml"
+cosign_sha=$(lookup "$cosign_version/cosign-linux-$arch" "${COSIGN_SHA256:-}")
+[[ "$cosign_sha" =~ ^[0-9a-f]{64}$ ]] ||
+  die "cosign $cosign_version (linux-$arch) is not pinned: add its checksum to setup-goreleaser/action.yml"
+
 work=$(mktemp -d "$RUNNER_TEMP/setup-goreleaser.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
-fetch "$work/cosign" "https://github.com/sigstore/cosign/releases/download/v$COSIGN_VERSION/cosign-linux-$arch"
-echo "${COSIGN_SHA256[$arch]}  $work/cosign" | sha256sum -c --quiet || die "sha256 mismatch for cosign $COSIGN_VERSION"
+fetch "https://github.com/sigstore/cosign/releases/download/$cosign_version/cosign-linux-$arch" "$work/cosign" ||
+  die "cosign $cosign_version not found (HTTP 404)"
+echo "$cosign_sha  $work/cosign" | sha256sum -c --quiet >/dev/null 2>&1 || die "sha256 mismatch for downloaded cosign $cosign_version"
 chmod +x "$work/cosign"
 
 base="https://github.com/goreleaser/goreleaser/releases/download/v$version"
-fetch "$work/checksums.txt" "$base/checksums.txt" || die "GoReleaser v$version not found"
-fetch "$work/checksums.txt.sigstore.json" "$base/checksums.txt.sigstore.json" ||
-  die "GoReleaser v$version has no checksums.txt.sigstore.json; only releases signed with a sigstore bundle are supported"
+fetch "$base/checksums.txt" "$work/checksums.txt" || die "GoReleaser v$version not found (HTTP 404 for checksums.txt)"
+fetch "$base/checksums.txt.sigstore.json" "$work/checksums.txt.sigstore.json" ||
+  die "GoReleaser v$version has no checksums.txt.sigstore.json (HTTP 404); only sigstore-bundle releases are supported"
 "$work/cosign" verify-blob \
   --bundle "$work/checksums.txt.sigstore.json" \
   --certificate-identity "https://github.com/goreleaser/goreleaser/.github/workflows/release.yml@refs/tags/v$version" \
@@ -50,16 +62,15 @@ fetch "$work/checksums.txt.sigstore.json" "$base/checksums.txt.sigstore.json" ||
   "$work/checksums.txt" || die "cosign signature on checksums.txt of GoReleaser v$version did not verify"
 
 sha=$(awk -v f="$asset" '$2 == f { print $1 }' "$work/checksums.txt")
-[[ -n "$sha" ]] || die "$asset not listed in checksums.txt of v$version"
-pinned="${PINNED[$version/$asset]:-}"
-[[ -z "$pinned" || "$pinned" == "$sha" ]] || die "checksum for $asset v$version ($sha) does not match the pinned one ($pinned) in setup-goreleaser/setup.sh"
+[[ "$sha" == "$pinned" ]] ||
+  die "checksum for $asset v$version in the signed checksums.txt (${sha:-none}) does not match the pinned one ($pinned) in setup-goreleaser/action.yml"
 
-fetch "$work/$asset" "$base/$asset"
-echo "$sha  $work/$asset" | sha256sum -c --quiet || die "sha256 mismatch for downloaded $asset"
+fetch "$base/$asset" "$work/$asset" || die "$asset of v$version not found (HTTP 404)"
+echo "$sha  $work/$asset" | sha256sum -c --quiet >/dev/null 2>&1 || die "sha256 mismatch for downloaded $asset"
 
 bin="$RUNNER_TEMP/goreleaser-$version/bin"
 mkdir -p "$bin"
-tar -xzf "$work/$asset" -C "$bin" goreleaser
+tar -xzf "$work/$asset" -C "$bin" goreleaser || die "could not extract goreleaser from $asset"
 echo "$bin" >>"$GITHUB_PATH"
 echo "version=$version" >>"$GITHUB_OUTPUT"
 "$bin/goreleaser" --version

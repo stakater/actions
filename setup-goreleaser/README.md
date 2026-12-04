@@ -19,7 +19,7 @@ run GoReleaser yourself in the next step.
 
 | Input | Default | Description |
 |---|---|---|
-| `version` | `2.20.3` | `X.Y.Z`, leading `v` accepted. Default is the newest release at least 7 days old on 2026-12-04. |
+| `version` | `2.20.3` | `X.Y.Z`, leading `v` accepted. Must be listed in `GORELEASER_SHA256` in `action.yml`; any other version fails with "add its checksum to setup-goreleaser/action.yml" (ADR-004). Default is the newest release at least 7 days old on 2026-12-04; Renovate bumps it (`# renovate:` marker), then add the checksums in the same PR. |
 
 ## Outputs
 
@@ -29,7 +29,7 @@ run GoReleaser yourself in the next step.
 
 ## Trust model
 
-1. cosign `v3.1.6` is downloaded from the sigstore/cosign GitHub release and checked against a hardcoded
+1. cosign `v3.1.6` (`COSIGN_VERSION` in `action.yml`, the same version as `setup-cosign`) is downloaded from the sigstore/cosign GitHub release and checked against a hardcoded
    sha256 (`linux-amd64`, `linux-arm64`). Those values come from that release's `cosign_checksums.txt`, whose
    sigstore bundle was verified (identity `keyless@projectsigstore.iam.gserviceaccount.com`, issuer
    `https://accounts.google.com`) with an independently installed cosign on 2026-12-04. It is used only
@@ -37,17 +37,22 @@ run GoReleaser yourself in the next step.
 2. GoReleaser's `checksums.txt` and `checksums.txt.sigstore.json` are downloaded and verified with
    `cosign verify-blob`, requiring the certificate identity
    `https://github.com/goreleaser/goreleaser/.github/workflows/release.yml@refs/tags/v<version>` and issuer
-   `https://token.actions.githubusercontent.com`. So any version works, and the trust anchor is GoReleaser's
+   `https://token.actions.githubusercontent.com`. So the trust anchor is GoReleaser's
    own release workflow (via Sigstore/Fulcio/Rekor), not just GitHub's download server.
-3. For pinned versions (`PINNED` in `setup.sh`, currently 2.20.3) the sha256 from `checksums.txt` must also
-   equal the hardcoded one, taken from the signed `checksums.txt` verified on 2026-12-04.
+3. The sha256 in that signed `checksums.txt` must also equal the hardcoded one in `GORELEASER_SHA256`
+   (taken from the signed `checksums.txt`, verified 2026-12-04). Only pinned versions install.
 4. The tarball is checked with `sha256sum -c` before only the `goreleaser` binary is extracted.
 
 Releases without a `checksums.txt.sigstore.json` (older ones signed with `.sig`/`.pem`) are rejected.
 
+## Migrating from goreleaser/goreleaser-action
+
+Replace `version: latest` with a pinned version (or drop it for the default) and move `args:` / `workdir:` into
+a `run: goreleaser <args>` step (with `working-directory:`), keeping the same `env:` (e.g. `GITHUB_TOKEN`).
+
 ## Not supported (on purpose)
 
-- `version: latest` / `~> v2`: pin a version (Renovate can bump it). A floating version skips the cooldown.
+- `version: latest`, `~> v2` or any range: pin a version (Renovate can bump it). A floating version skips the cooldown and the checksum table.
 - `args`, `workdir`, `install-only`: run `goreleaser ...` in your own step; this action is always install-only.
 - `distribution: goreleaser-pro`: not used by the callers checked (stakater/Reloader).
 - macOS and Windows runners; only `ubuntu-*` runners on X64 and ARM64.
