@@ -41,7 +41,7 @@ jobs:
           docker buildx inspect "$NAME" | tee inspect.txt
           grep -Eq '^Driver:\s+docker-container$' inspect.txt
           grep -Eq '^Status:\s+running$' inspect.txt
-          current="$(docker buildx inspect | awk '/^Name:/ {print $2; exit}')"
+          current="$(docker buildx inspect | awk '/^Name:/ && !n++ {print $2}')"
           [[ "$current" == "$NAME" ]] || { echo "::error::current builder is $current, want $NAME"; exit 1; }
           want="$(yq -r '.inputs.image.default' setup-buildx/action.yml)"
           got="$(docker inspect --format '{{.Config.Image}}' "buildx_buildkit_${NAME}0")"

@@ -17,8 +17,11 @@ jobs:
     permissions:
       contents: read
     env:
-      # busybox:1.37.0, index digest.
-      BUSYBOX: docker.io/library/busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+      # busybox:1.37.0 per-platform manifest digests (one ref per platform: the docker image store
+      # cannot hold two platforms of the same index digest).
+      BUSYBOX_AMD64: docker.io/library/busybox@sha256:66a6306db78bf2dbf3487f293aa8d6990d8e506fdffab9cc43fe422becf886e4
+      BUSYBOX_ARM64: docker.io/library/busybox@sha256:d82c2ab94640ded77cf76514ce6a84870761105058a4a9e51b05a8a79be97a6c
+      BUSYBOX_ARMV7: docker.io/library/busybox@sha256:91aa2a66a996afa9821eed6758ed0489ee891c50f4b8940b7b3db500b79f029f
     steps:
       - name: Check out this repository
         env:
@@ -39,13 +42,13 @@ jobs:
         run: |
           set -euo pipefail
           case "$(uname -m)" in
-            x86_64) platform=linux/arm64; want=aarch64 ;;
-            aarch64) platform=linux/amd64; want=x86_64 ;;
+            x86_64) platform=linux/arm64; image="$BUSYBOX_ARM64"; want=aarch64 ;;
+            aarch64) platform=linux/amd64; image="$BUSYBOX_AMD64"; want=x86_64 ;;
             *) echo "unexpected runner arch $(uname -m)"; exit 1 ;;
           esac
-          got="$(docker run --rm --platform "$platform" "$BUSYBOX" uname -m)"
+          got="$(docker run --rm --platform "$platform" "$image" uname -m)"
           echo "$platform -> $got"
           [[ "$got" == "$want" ]] || { echo "::error::expected $want, got $got"; exit 1; }
-          got="$(docker run --rm --platform linux/arm/v7 "$BUSYBOX" uname -m)"
+          got="$(docker run --rm --platform linux/arm/v7 "$BUSYBOX_ARMV7" uname -m)"
           echo "linux/arm/v7 -> $got"
           [[ "$got" == armv7l ]] || { echo "::error::expected armv7l, got $got"; exit 1; }

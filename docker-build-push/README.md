@@ -29,7 +29,7 @@ Boolean inputs must be exactly `true` or `false`.
 | Output | Description |
 |---|---|
 | `digest` | Image digest (the index digest for multi-arch), from `containerimage.digest` |
-| `imageid` | Config digest (`containerimage.config.digest`) |
+| `imageid` | Config digest (`containerimage.config.digest`) for a single-platform build; for multi-platform, the index digest (as upstream) |
 | `metadata` | The whole `--metadata-file` JSON, on one line |
 
 ## Usage
