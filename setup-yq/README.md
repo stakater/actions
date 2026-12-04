@@ -1,7 +1,7 @@
 # setup-yq
 
 Installs a pinned **yq** on `linux/amd64` and `linux/arm64` runners, verified against a sha256
-hardcoded in [`action.yml`](action.yml), and puts it on `PATH`.
+hardcoded in [`install.sh`](install.sh), and puts it on `PATH`.
 
 Replaces: [`mikefarah/yq`](https://github.com/mikefarah/yq) used as an action (`with: cmd: ...`).
 
@@ -31,7 +31,7 @@ Replaces: [`mikefarah/yq`](https://github.com/mikefarah/yq) used as an action (`
 ## Pinned versions
 
 Versions in the table: `v4.54.3`. An unknown version, or an arch other than amd64/arm64, fails with
-`add its checksum to setup-yq/action.yml`.
+`add its checksum to setup-yq/install.sh`.
 
 Download: `https://github.com/mikefarah/yq/releases/download/<v>/yq_linux_<arch>`
 
@@ -45,9 +45,11 @@ awk -v c=$((n + 1)) '$1 ~ /^yq_linux_(amd64|arm64)$/ { print $1, $c }' checksums
 The old action ran yq in a Docker container and exposed its stdout as `outputs.result`; call `yq`
 in a `run:` step instead, as above.
 
+Signature: checked. The action verifies the release's `checksums` file with `checksums.bundle` (`cosign verify-blob`, identity `https://github.com/mikefarah/yq/.github/workflows/release.yml@refs/tags/<v>`, issuer `https://token.actions.githubusercontent.com`), then requires the signed file's SHA-256 column to equal the pinned sha256, then checks the binary against it. `checksums_hashes_order` is not signed; a wrong column order can only make the match fail. cosign comes from [`setup-cosign`](../setup-cosign)'s script (pinned sha256, temp dir, not on `PATH`); its version is `COSIGN_VERSION` in `action.yml`, kept equal to setup-cosign's default (the test checks this).
+
 ## Adding a version
 
 Renovate bumps the `default:` (marker `# renovate: datasource=github-releases ...` above it). The
 test workflow then fails until someone adds both amd64 and arm64 checksums for the new version to
-the `case` table, taken from the upstream checksum file described above. Keep the default at a
-release that is at least 7 days old.
+the `case` table in `install.sh`, taken from the upstream checksum file described above. Keep the default at a
+release that is at least 7 days old; the same cooldown applies to every version in the table, not only the default.

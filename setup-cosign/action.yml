@@ -3,7 +3,7 @@ description: Install a pinned, sha256-verified cosign binary and put it on PATH.
 author: Stakater
 inputs:
   version:
-    description: cosign version, e.g. v3.1.6 (leading v optional). Must be in the checksum table below.
+    description: cosign version, e.g. v3.1.6 (leading v optional). Must be in the checksum table in install.sh.
     # renovate: datasource=github-releases depName=sigstore/cosign
     default: v3.1.6
 outputs:
@@ -20,26 +20,6 @@ runs:
       shell: bash
       env:
         VERSION: ${{ inputs.version }}
-      run: | # zizmor: ignore[github-env] -- only appends $RUNNER_TEMP/<tool>-<version>/bin; version must be in the table
+      run: |
         set -euo pipefail
-        v="v${VERSION#v}"
-        case "$RUNNER_OS/$RUNNER_ARCH" in
-          Linux/X64) arch=amd64 ;;
-          Linux/ARM64) arch=arm64 ;;
-          *) echo "::error::setup-cosign supports linux/amd64 and linux/arm64 only, not $RUNNER_OS/$RUNNER_ARCH"; exit 1 ;;
-        esac
-        # sha256 from the release's cosign_checksums.txt
-        case "$v/$arch" in
-          v3.1.6/amd64) sha=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6 ;;
-          v3.1.6/arm64) sha=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334 ;;
-          *) echo "::error::no checksum for cosign $v linux/$arch; add its checksum to setup-cosign/action.yml"; exit 1 ;;
-        esac
-        tmp="$(mktemp -d)"
-        curl -sSfL --retry 3 -o "$tmp/cosign" "https://github.com/sigstore/cosign/releases/download/$v/cosign-linux-$arch"
-        echo "$sha  $tmp/cosign" | sha256sum -c -
-        dir="$RUNNER_TEMP/cosign-$v/bin"
-        mkdir -p "$dir"
-        install -m 0755 "$tmp/cosign" "$dir/cosign"
-        rm -rf "$tmp"
-        echo "$dir" >> "$GITHUB_PATH"
-        { echo "version=$v"; echo "path=$dir"; } >> "$GITHUB_OUTPUT"
+        bash "$GITHUB_ACTION_PATH/install.sh"

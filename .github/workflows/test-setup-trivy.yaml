@@ -2,7 +2,7 @@ name: test-setup-trivy
 
 on:
   pull_request:
-    paths: ['setup-trivy/**', '.github/workflows/test-setup-trivy.yaml']
+    paths: ['setup-trivy/**', 'setup-cosign/**', '.github/workflows/test-setup-trivy.yaml']
   workflow_dispatch:
 
 permissions: {}
@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        version: [v0.77.0, v0.76.2]
+        version: [v0.76.2, 0.76.2]
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -35,7 +35,7 @@ jobs:
         with:
           version: ${{ matrix.version }}
 
-      - name: Assert trivy runs and reports the requested version
+      - name: Assert trivy is installed at the requested version
         env:
           WANT: ${{ matrix.version }}
           OUT_VERSION: ${{ steps.setup.outputs.version }}
@@ -46,8 +46,8 @@ jobs:
           test "$(command -v trivy)" = "$OUT_PATH/trivy"
           trivy --version | tee /dev/stderr | grep -F "${WANT#v}"
 
-  defaults-and-failures:
-    name: default version and failure cases on ${{ matrix.runner }}
+  default-and-failures:
+    name: default version and failure reasons on ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -78,28 +78,40 @@ jobs:
           test -n "$OUT_VERSION"
           trivy --version | tee /dev/stderr | grep -F "${OUT_VERSION#v}"
 
-      - id: bogus
-        continue-on-error: true
-        uses: ./setup-trivy
-        with:
-          version: v0.0.0-bogus
-
-      - id: corrupt
-        name: Replace every pinned checksum with zeros
-        run: |
-          set -euo pipefail
-          sed -i -E 's/=[0-9a-f]{64} ;;/=0000000000000000000000000000000000000000000000000000000000000000 ;;/' setup-trivy/action.yml
-          grep -qE '=0{64} ;;' setup-trivy/action.yml
-
-      - id: badsum
-        continue-on-error: true
-        uses: ./setup-trivy
-
-      - name: Assert unknown version and wrong checksum both fail
+      - name: Failure cases fail for the stated reason
         env:
-          BOGUS: ${{ steps.bogus.outcome }}
-          BADSUM: ${{ steps.badsum.outcome }}
+          DEFAULT: ${{ steps.default.outputs.version }}
         run: |
           set -euo pipefail
-          test "$BOGUS" = failure
-          test "$BADSUM" = failure
+          # expect_fail <message> <script> [VAR=value ...]: the script must fail AND say <message>
+          expect_fail() {
+            local want=$1 script=$2 out
+            shift 2
+            if out=$(env GITHUB_PATH="$RUNNER_TEMP/neg-path" GITHUB_OUTPUT="$RUNNER_TEMP/neg-out" "$@" bash "$script" 2>&1); then
+              printf '%s\n' "$out"
+              echo "::error::$script succeeded; expected failure with: $want"
+              exit 1
+            fi
+            if ! grep -qF -- "$want" <<<"$out"; then
+              printf '%s\n' "$out"
+              echo "::error::$script failed, but not with: $want"
+              exit 1
+            fi
+            echo "ok: $script failed with: $(grep -F -- "$want" <<<"$out" | tail -1 | sed 's/::error:://')"
+          }
+          # the internal cosign pin must equal setup-cosign's default
+          COSIGN_VERSION="$(sed -n 's/^ *COSIGN_VERSION: *//p' setup-trivy/action.yml)"
+          want_cosign="$(sed -n '/depName=sigstore\/cosign/{n;s/^ *default: *//p;}' setup-cosign/action.yml)"
+          test -n "$COSIGN_VERSION"
+          test "$COSIGN_VERSION" = "$want_cosign" || { echo "::error::setup-trivy COSIGN_VERSION $COSIGN_VERSION != setup-cosign default $want_cosign"; exit 1; }
+          export COSIGN_VERSION
+          export VERSION="$DEFAULT"
+          expect_fail "no checksum for trivy v0.0.0-bogus linux/" setup-trivy/install.sh VERSION=v0.0.0-bogus
+          expect_fail "supports linux/amd64 and linux/arm64 only, not Linux/X86" setup-trivy/install.sh RUNNER_ARCH=X86
+          sed -E 's/sha=[0-9a-f]{64}/sha=0000000000000000000000000000000000000000000000000000000000000000/' setup-trivy/install.sh > setup-trivy/zeroed.sh
+          expect_fail "does not list 0000" setup-trivy/zeroed.sh
+          sed 's|/reusable-release.yaml@|/other.yaml@|' setup-trivy/install.sh > setup-trivy/wrong-identity.sh
+          expect_fail "signature check failed for trivy_" setup-trivy/wrong-identity.sh
+          # last: corrupt the cosign pin this script installs through
+          sed -i -E 's/sha=[0-9a-f]{64}/sha=0000000000000000000000000000000000000000000000000000000000000000/' setup-cosign/install.sh
+          expect_fail "sha256 mismatch for cosign-linux-" setup-trivy/install.sh

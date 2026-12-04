@@ -2,7 +2,7 @@ name: test-setup-yq
 
 on:
   pull_request:
-    paths: ['setup-yq/**', '.github/workflows/test-setup-yq.yaml']
+    paths: ['setup-yq/**', 'setup-cosign/**', '.github/workflows/test-setup-yq.yaml']
   workflow_dispatch:
 
 permissions: {}
@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        version: [v4.54.3]
+        version: [v4.54.3, 4.54.3]
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -35,7 +35,7 @@ jobs:
         with:
           version: ${{ matrix.version }}
 
-      - name: Assert yq runs and reports the requested version
+      - name: Assert yq is installed at the requested version
         env:
           WANT: ${{ matrix.version }}
           OUT_VERSION: ${{ steps.setup.outputs.version }}
@@ -46,8 +46,8 @@ jobs:
           test "$(command -v yq)" = "$OUT_PATH/yq"
           yq --version | tee /dev/stderr | grep -F "${WANT#v}"
 
-  defaults-and-failures:
-    name: default version and failure cases on ${{ matrix.runner }}
+  default-and-failures:
+    name: default version and failure reasons on ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -78,28 +78,40 @@ jobs:
           test -n "$OUT_VERSION"
           yq --version | tee /dev/stderr | grep -F "${OUT_VERSION#v}"
 
-      - id: bogus
-        continue-on-error: true
-        uses: ./setup-yq
-        with:
-          version: v0.0.0-bogus
-
-      - id: corrupt
-        name: Replace every pinned checksum with zeros
-        run: |
-          set -euo pipefail
-          sed -i -E 's/=[0-9a-f]{64} ;;/=0000000000000000000000000000000000000000000000000000000000000000 ;;/' setup-yq/action.yml
-          grep -qE '=0{64} ;;' setup-yq/action.yml
-
-      - id: badsum
-        continue-on-error: true
-        uses: ./setup-yq
-
-      - name: Assert unknown version and wrong checksum both fail
+      - name: Failure cases fail for the stated reason
         env:
-          BOGUS: ${{ steps.bogus.outcome }}
-          BADSUM: ${{ steps.badsum.outcome }}
+          DEFAULT: ${{ steps.default.outputs.version }}
         run: |
           set -euo pipefail
-          test "$BOGUS" = failure
-          test "$BADSUM" = failure
+          # expect_fail <message> <script> [VAR=value ...]: the script must fail AND say <message>
+          expect_fail() {
+            local want=$1 script=$2 out
+            shift 2
+            if out=$(env GITHUB_PATH="$RUNNER_TEMP/neg-path" GITHUB_OUTPUT="$RUNNER_TEMP/neg-out" "$@" bash "$script" 2>&1); then
+              printf '%s\n' "$out"
+              echo "::error::$script succeeded; expected failure with: $want"
+              exit 1
+            fi
+            if ! grep -qF -- "$want" <<<"$out"; then
+              printf '%s\n' "$out"
+              echo "::error::$script failed, but not with: $want"
+              exit 1
+            fi
+            echo "ok: $script failed with: $(grep -F -- "$want" <<<"$out" | tail -1 | sed 's/::error:://')"
+          }
+          # the internal cosign pin must equal setup-cosign's default
+          COSIGN_VERSION="$(sed -n 's/^ *COSIGN_VERSION: *//p' setup-yq/action.yml)"
+          want_cosign="$(sed -n '/depName=sigstore\/cosign/{n;s/^ *default: *//p;}' setup-cosign/action.yml)"
+          test -n "$COSIGN_VERSION"
+          test "$COSIGN_VERSION" = "$want_cosign" || { echo "::error::setup-yq COSIGN_VERSION $COSIGN_VERSION != setup-cosign default $want_cosign"; exit 1; }
+          export COSIGN_VERSION
+          export VERSION="$DEFAULT"
+          expect_fail "no checksum for yq v0.0.0-bogus linux/" setup-yq/install.sh VERSION=v0.0.0-bogus
+          expect_fail "supports linux/amd64 and linux/arm64 only, not Linux/X86" setup-yq/install.sh RUNNER_ARCH=X86
+          sed -E 's/sha=[0-9a-f]{64}/sha=0000000000000000000000000000000000000000000000000000000000000000/' setup-yq/install.sh > setup-yq/zeroed.sh
+          expect_fail "signed yq checksums does not list 0000" setup-yq/zeroed.sh
+          sed 's|/release.yml@|/other.yml@|' setup-yq/install.sh > setup-yq/wrong-identity.sh
+          expect_fail "signature check failed for yq checksums" setup-yq/wrong-identity.sh
+          # last: corrupt the cosign pin this script installs through
+          sed -i -E 's/sha=[0-9a-f]{64}/sha=0000000000000000000000000000000000000000000000000000000000000000/' setup-cosign/install.sh
+          expect_fail "sha256 mismatch for cosign-linux-" setup-yq/install.sh
