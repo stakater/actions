@@ -13,8 +13,8 @@ lint-workflows: ## actionlint on workflows (and shellcheck on their run blocks)
 lint-workflows-security: ## zizmor, fail on medium and above
 	zizmor --offline --min-severity medium .
 
-lint-shell: ## shellcheck on hack/*.sh and on every */action.yml run block
-	shellcheck hack/*.sh
+lint-shell: ## shellcheck on every *.sh in the repo and on every composite run block
+	git ls-files -z '*.sh' | xargs -0 shellcheck
 	hack/shellcheck-actions.sh
 
 check-uses: ## fail on any uses: that is not local, or any uses: inside an action (ADR-002)
