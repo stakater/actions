@@ -39,6 +39,12 @@ those releases predate BuildKit v0.12.5, which fixed the January 2024 "Leaky Ves
 (CVE-2024-23651, CVE-2024-23652, CVE-2024-23653). Drop that `driver-opts` line when migrating and use
 the pinned default.
 
+buildx reads each `--driver-opt` as a CSV record (`a=1,b=2`) and a later `image=` wins, so every
+`driver-opts` line is checked the way buildx will read it: a line containing `"` or `'` is refused,
+each line is split on `,`, every field whose key (trimmed, any case) is `image` must be pinned, and more
+than one `image` field in total is refused. When `driver-opts` has no `image` field, the `image` input
+is used.
+
 The logic lives in [`setup-buildx.sh`](setup-buildx.sh); `action.yml` only maps inputs to env.
 
 ## Differences from upstream

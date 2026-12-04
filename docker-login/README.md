@@ -27,7 +27,8 @@ No outputs.
 
 - The password goes to `docker login` on stdin, never on the command line, and is masked with
   `::add-mask::`. A password containing a newline is refused ("password must be a single line"),
-  because `::add-mask::` masks one line only.
+  because `::add-mask::` masks one line only. One trailing `\n` or `\r\n` is dropped first from both
+  username and password, as upstream's `core.getInput` trims (e.g. a secret saved from a file).
 - **Masking covers `secrets.*` only in the step's env header.** GitHub prints each step's `with:`
   and `env:` values before the step runs. Values that come from `secrets.*` are already masked
   there; a value from a step output or other expression is printed in clear before this action's

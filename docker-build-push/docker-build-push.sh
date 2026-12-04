@@ -46,7 +46,12 @@ while IFS= read -r v; do args+=("--build-context=$v"); done < <(lines "${IN_BUIL
 # trimWhitespace:false. Upstream also parses CSV quotes; we refuse any '"' instead of guessing.
 n=0
 while IFS= read -r v || [[ -n "$v" ]]; do
+  v="${v%$'\r'}"  # CRLF input
   [[ -z "$v" ]] && continue
+  if [[ -z "${v//[[:space:]]/}" ]]; then
+    echo "::warning::docker-build-push: secrets: skipping a whitespace-only line"
+    continue
+  fi
   [[ "$v" != *'"'* ]] || fail "secrets: CSV quoting is not supported; remove the '\"' characters from the secrets line"
   id="${v%%=*}"; val="${v#*=}"
   if [[ "$v" != *=* || ! "$id" =~ ^[A-Za-z0-9_.-]+$ ]]; then

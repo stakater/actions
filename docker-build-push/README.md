@@ -64,7 +64,8 @@ values may contain commas and spaces.
 - `tags`, `labels`, `build-args`, `build-contexts`: each line is trimmed, as upstream. A `labels` line
   without `key=` is refused instead of silently becoming a key.
 - `secrets`: each line is taken **verbatim** (not trimmed, as upstream's `trimWhitespace: false`) and
-  split at the first `=`. Differences from upstream, all of which fail loudly instead of changing a
+  split at the first `=`. A trailing `\r` (CRLF input) is dropped; a whitespace-only line is skipped
+  with a warning, as upstream. Differences from upstream, all of which fail loudly instead of changing a
   value: upstream parses CSV quoting (`"..."`), we refuse any line containing `"`; upstream skips an
   empty value with a warning, we fail; the id must match `[A-Za-z0-9_.-]+`. A value cannot span
   lines. Each value is masked, written to a `0600` file under `$RUNNER_TEMP`, passed as

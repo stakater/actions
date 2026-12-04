@@ -89,3 +89,12 @@ jobs:
           expect_fail "$want, got 'moby/buildkit:v0.9.3'" DRIVER_OPTS=image=moby/buildkit:v0.9.3
           expect_fail "$want, got 'moby/buildkit:v0.35.1@sha256:short'" IMAGE=moby/buildkit:v0.35.1@sha256:short
           expect_fail "no BuildKit image given" IMAGE=
+          # buildx splits each driver-opt as CSV and a later image= wins: these must not slip through.
+          expect_fail "$want, got 'moby/buildkit:v0.10.6'" DRIVER_OPTS='network=host,image=moby/buildkit:v0.10.6'
+          expect_fail "driver-opts: quotes are not supported" DRIVER_OPTS='"image=moby/buildkit:latest"'
+          expect_fail "driver-opts: quotes are not supported" DRIVER_OPTS="'image=moby/buildkit:latest'"
+          expect_fail "$want, got 'moby/buildkit:latest'" DRIVER_OPTS='Image=moby/buildkit:latest'
+          expect_fail "$want, got 'moby/buildkit:latest'" DRIVER_OPTS='network=host , IMAGE = moby/buildkit:latest '
+          pinned="$(yq -r '.inputs.image.default' setup-buildx/action.yml)"
+          expect_fail "driver-opts: more than one image= given" DRIVER_OPTS="image=$pinned,image=$pinned"
+          expect_fail "driver-opts: more than one image= given" DRIVER_OPTS=$'image='"$pinned"$'\nnetwork=host,image=moby/buildkit:latest'

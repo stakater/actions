@@ -203,6 +203,31 @@ jobs:
           expect_fail "each line must be id=value" IN_SECRETS='no-equals-sign'
           expect_fail "secret 'token' has an empty value" IN_SECRETS='token='
 
+      - name: Secrets skip whitespace-only lines with a warning and accept CRLF
+        id: crlf
+        uses: ./docker-build-push # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          context: docker-build-push/testdata
+          target: base
+          load: true
+          tags: fixture:crlf
+          build-args: GREETING=crlf-cache-buster
+          build-contexts: extra=docker-build-push/testdata/extra
+          secrets: "   \r\ntoken=crlf-value\r\n"
+
+      - name: Assert the CRLF secret arrived without its CR
+        run: |
+          set -euo pipefail
+          want="$(printf '%s' crlf-value | sha256sum | cut -d' ' -f1)"
+          got="$(docker run --rm fixture:crlf cat /token.sha256)"
+          [[ "$got" == "$want" ]] || { echo "::error::CRLF secret was altered (sha $got, want $want)"; exit 1; }
+          # The warning for a whitespace-only line, checked on the script directly (the empty value on
+          # the next line stops it before any build).
+          out="$(IN_SECRETS=$' \t \r\ntoken=' docker-build-push/docker-build-push.sh 2>&1 || true)"
+          echo "${out//::/: :}"
+          grep -qF "::warning::docker-build-push: secrets: skipping a whitespace-only line" <<< "$out"
+          grep -qF "secret 'token' has an empty value" <<< "$out"
+
       - name: Secret values are taken verbatim (not trimmed)
         uses: ./docker-build-push # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
         with:

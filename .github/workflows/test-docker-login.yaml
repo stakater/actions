@@ -77,7 +77,9 @@ jobs:
           expect_fail "401 Unauthorized" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=wrong-password
           expect_fail "password is required" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=
           expect_fail "username is required" REGISTRY="$REGISTRY" USERNAME= PASSWORD=x
-          expect_fail "password must be a single line" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=$'ci-throwaway-password\n'
+          expect_fail "password must be a single line" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=$'ci-throwaway-password\n\n'
+          expect_fail "password must be a single line" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=$'ci-throwaway\npassword'
+          expect_fail "password must be a single line" REGISTRY="$REGISTRY" USERNAME=ci-user PASSWORD=$'ci-throwaway-password\r'
           if docker push "$REGISTRY/login-test:1" 2>/dev/null; then
             echo "::error::a rejected login still allowed a push"; exit 1
           fi
@@ -93,4 +95,13 @@ jobs:
         run: |
           set -euo pipefail
           jq -e --arg r "$REGISTRY" '.auths[$r]' ~/.docker/config.json > /dev/null
+          docker push "$REGISTRY/login-test:1"
+
+      - name: One trailing newline (LF or CRLF) is dropped, as upstream's getInput trims
+        run: |
+          set -euo pipefail
+          docker logout "$REGISTRY"
+          REGISTRY="$REGISTRY" USERNAME=$'ci-user\n' PASSWORD=$'ci-throwaway-password\n' docker-login/docker-login.sh
+          docker logout "$REGISTRY"
+          REGISTRY="$REGISTRY" USERNAME=$'ci-user\r\n' PASSWORD=$'ci-throwaway-password\r\n' docker-login/docker-login.sh
           docker push "$REGISTRY/login-test:1"
