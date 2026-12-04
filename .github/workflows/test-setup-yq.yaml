@@ -111,7 +111,8 @@ jobs:
           sed -E 's/sha=[0-9a-f]{64}/sha=0000000000000000000000000000000000000000000000000000000000000000/' setup-yq/install.sh > setup-yq/zeroed.sh
           expect_fail "signed yq checksums does not list 0000" setup-yq/zeroed.sh
           sed 's|/release.yml@|/other.yml@|' setup-yq/install.sh > setup-yq/wrong-identity.sh
-          expect_fail "signature check failed for yq checksums" setup-yq/wrong-identity.sh
+          # cosign itself must reject the signer (not e.g. a network error)
+          expect_fail "failed to verify certificate identity: no matching CertificateIdentity" setup-yq/wrong-identity.sh
           # last: corrupt the cosign pin this script installs through
           sed -i -E 's/sha=[0-9a-f]{64}/sha=0000000000000000000000000000000000000000000000000000000000000000/' setup-cosign/install.sh
           expect_fail "sha256 mismatch for cosign-linux-" setup-yq/install.sh
