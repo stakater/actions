@@ -14,9 +14,7 @@ case "$file" in
   */action.yml | */action.yaml | *.sh | */.github/workflows/* | */renovate.json | */Makefile | */UPSTREAM) ;;
   *)
     # an extensionless shell script (e.g. a test fake named gh) is checked too
-    first=""
-    IFS= read -r first < "$file" 2> /dev/null || true
-    [[ $first =~ ^\#!.*(/|env\ +)(ba|da|k)?sh(\ |$) ]] || exit 0
+    "$here/hack/shell-files.sh" --is-shell "$file" || exit 0
     ;;
 esac
 

@@ -11,3 +11,5 @@ Thumbs.db
 
 # make lint-shell scratch
 .shell-files.tmp
+# verify-hook test scratch
+.hooktest.*/
