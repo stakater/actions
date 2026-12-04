@@ -1,0 +1,138 @@
+name: docker-build-push
+description: Build (and optionally push) an image with `docker buildx build`. Replaces docker/build-push-action (no cache inputs).
+inputs:
+  context:
+    description: Build context path.
+    required: false
+    default: .
+  file:
+    description: Path to the Dockerfile. Default is <context>/Dockerfile.
+    required: false
+    default: ""
+  platforms:
+    description: Comma-separated target platforms (e.g. linux/amd64,linux/arm64).
+    required: false
+    default: ""
+  tags:
+    description: Image tags, one per line or comma-separated.
+    required: false
+    default: ""
+  labels:
+    description: Image labels, one key=value per line.
+    required: false
+    default: ""
+  build-args:
+    description: Build arguments, one KEY=value per line.
+    required: false
+    default: ""
+  build-contexts:
+    description: Additional build contexts, one name=path per line.
+    required: false
+    default: ""
+  secrets:
+    description: Build secrets, one id=value per line. Mounted with RUN --mount=type=secret,id=<id>.
+    required: false
+    default: ""
+  target:
+    description: Target stage to build.
+    required: false
+    default: ""
+  pull:
+    description: Always pull newer versions of base images (true/false).
+    required: false
+    default: "false"
+  push:
+    description: Push the image to the registry (true/false).
+    required: false
+    default: "false"
+  load:
+    description: Load the single-platform result into the local docker image store (true/false).
+    required: false
+    default: "false"
+outputs:
+  digest:
+    description: Image (index) digest. Empty unless pushed or loaded.
+    value: ${{ steps.build.outputs.digest }}
+  imageid:
+    description: Image config digest.
+    value: ${{ steps.build.outputs.imageid }}
+  metadata:
+    description: Build result metadata (JSON, one line) from --metadata-file.
+    value: ${{ steps.build.outputs.metadata }}
+runs:
+  using: composite
+  steps:
+    - name: docker buildx build
+      id: build
+      shell: bash
+      env:
+        IN_CONTEXT: ${{ inputs.context }}
+        IN_FILE: ${{ inputs.file }}
+        IN_PLATFORMS: ${{ inputs.platforms }}
+        IN_TAGS: ${{ inputs.tags }}
+        IN_LABELS: ${{ inputs.labels }}
+        IN_BUILD_ARGS: ${{ inputs.build-args }}
+        IN_BUILD_CONTEXTS: ${{ inputs.build-contexts }}
+        IN_SECRETS: ${{ inputs.secrets }}
+        IN_TARGET: ${{ inputs.target }}
+        IN_PULL: ${{ inputs.pull }}
+        IN_PUSH: ${{ inputs.push }}
+        IN_LOAD: ${{ inputs.load }}
+      run: |
+        set -euo pipefail
+
+        # Print the non-empty, whitespace-trimmed lines of $1, one per line.
+        lines() {
+          local l
+          while IFS= read -r l; do
+            l="${l#"${l%%[![:space:]]*}"}"; l="${l%"${l##*[![:space:]]}"}"
+            if [[ -n "$l" ]]; then printf '%s\n' "$l"; fi
+          done <<< "$1"
+        }
+        bool() {
+          case "$2" in
+            true|false) ;;
+            *) echo "::error::docker-build-push: input $1 must be true or false, got '$2'"; exit 1 ;;
+          esac
+        }
+        bool pull "$IN_PULL"; bool push "$IN_PUSH"; bool load "$IN_LOAD"
+
+        work="$(mktemp -d "${RUNNER_TEMP:-/tmp}/docker-build-push.XXXXXX")"
+        trap 'rm -rf "$work"' EXIT
+        meta="$work/metadata.json"
+
+        # Every value goes in as one array element: no word-splitting, no globbing, no eval.
+        args=(buildx build --metadata-file "$meta")
+        if [[ -n "$IN_FILE" ]]; then args+=(--file "$IN_FILE"); fi
+        if [[ -n "$IN_PLATFORMS" ]]; then args+=(--platform "$IN_PLATFORMS"); fi
+        if [[ -n "$IN_TARGET" ]]; then args+=(--target "$IN_TARGET"); fi
+        if [[ "$IN_PULL" == true ]]; then args+=(--pull); fi
+        if [[ "$IN_PUSH" == true ]]; then args+=(--push); fi
+        if [[ "$IN_LOAD" == true ]]; then args+=(--load); fi
+        while IFS= read -r v; do args+=(--tag "$v"); done < <(lines "${IN_TAGS//,/$'\n'}")
+        while IFS= read -r v; do args+=(--label "$v"); done < <(lines "$IN_LABELS")
+        while IFS= read -r v; do args+=(--build-arg "$v"); done < <(lines "$IN_BUILD_ARGS")
+        while IFS= read -r v; do args+=(--build-context "$v"); done < <(lines "$IN_BUILD_CONTEXTS")
+
+        n=0
+        while IFS= read -r v; do
+          id="${v%%=*}"
+          if [[ "$v" != *=* || ! "$id" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::docker-build-push: each secrets line must be id=value with id matching [A-Za-z0-9_.-]+"
+            exit 1
+          fi
+          val="${v#*=}"
+          if [[ -n "$val" ]]; then echo "::add-mask::$val"; fi
+          n=$((n + 1))
+          (umask 077; printf '%s' "$val" > "$work/secret-$n")
+          args+=(--secret "id=$id,src=$work/secret-$n")
+        done < <(lines "$IN_SECRETS")
+
+        args+=(-- "$IN_CONTEXT")
+        docker "${args[@]}"
+
+        {
+          echo "digest=$(jq -r '."containerimage.digest" // empty' "$meta")"
+          echo "imageid=$(jq -r '."containerimage.config.digest" // ."containerimage.digest" // empty' "$meta")"
+          echo "metadata=$(jq -c . "$meta")"
+        } >> "$GITHUB_OUTPUT"

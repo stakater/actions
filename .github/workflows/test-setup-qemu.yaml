@@ -1,0 +1,51 @@
+name: test-setup-qemu
+
+on:
+  pull_request:
+    paths: ['setup-qemu/**', '.github/workflows/test-setup-qemu.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    env:
+      # busybox:1.37.0, index digest.
+      BUSYBOX: docker.io/library/busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - uses: ./setup-qemu # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          platforms: amd64,arm64,arm
+
+      - name: Assert a foreign-arch container runs
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            x86_64) platform=linux/arm64; want=aarch64 ;;
+            aarch64) platform=linux/amd64; want=x86_64 ;;
+            *) echo "unexpected runner arch $(uname -m)"; exit 1 ;;
+          esac
+          got="$(docker run --rm --platform "$platform" "$BUSYBOX" uname -m)"
+          echo "$platform -> $got"
+          [[ "$got" == "$want" ]] || { echo "::error::expected $want, got $got"; exit 1; }
+          got="$(docker run --rm --platform linux/arm/v7 "$BUSYBOX" uname -m)"
+          echo "linux/arm/v7 -> $got"
+          [[ "$got" == armv7l ]] || { echo "::error::expected armv7l, got $got"; exit 1; }

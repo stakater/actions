@@ -1,0 +1,69 @@
+name: test-setup-buildx
+
+on:
+  pull_request:
+    paths: ['setup-buildx/**', '.github/workflows/test-setup-buildx.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Default builder
+        id: default
+        uses: ./setup-buildx # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+
+      - name: Assert default builder uses the pinned BuildKit image and is selected
+        env:
+          NAME: ${{ steps.default.outputs.name }}
+        run: |
+          set -euo pipefail
+          [[ "$NAME" == builder-* ]] || { echo "::error::bad name output '$NAME'"; exit 1; }
+          docker buildx inspect "$NAME" | tee inspect.txt
+          grep -Eq '^Driver:\s+docker-container$' inspect.txt
+          grep -Eq '^Status:\s+running$' inspect.txt
+          current="$(docker buildx inspect | awk '/^Name:/ {print $2; exit}')"
+          [[ "$current" == "$NAME" ]] || { echo "::error::current builder is $current, want $NAME"; exit 1; }
+          want="$(yq -r '.inputs.image.default' setup-buildx/action.yml)"
+          got="$(docker inspect --format '{{.Config.Image}}' "buildx_buildkit_${NAME}0")"
+          echo "buildkit image: $got"
+          [[ "$got" == "$want" ]] || { echo "::error::buildkit image $got, want $want"; exit 1; }
+
+      - name: Builder with driver-opts and buildkitd-flags
+        id: custom
+        uses: ./setup-buildx # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          driver-opts: |
+            network=host
+          buildkitd-flags: --debug
+
+      - name: Assert driver-opts and flags were applied
+        env:
+          NAME: ${{ steps.custom.outputs.name }}
+          OTHER: ${{ steps.default.outputs.name }}
+        run: |
+          set -euo pipefail
+          [[ "$NAME" != "$OTHER" ]] || { echo "::error::builder names must be unique"; exit 1; }
+          c="buildx_buildkit_${NAME}0"
+          [[ "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$c")" == host ]]
+          docker inspect --format '{{json .Args}}' "$c" | tee args.json
+          jq -e 'index("--debug") != null' args.json
