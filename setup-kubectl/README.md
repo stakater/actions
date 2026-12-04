@@ -21,7 +21,7 @@ Replaces: `curl` of kubectl from storage.googleapis.com / dl.k8s.io without veri
 ## Usage
 
 ```yaml
-      - uses: stakater/actions/setup-kubectl@<commit-sha> # main
+      - uses: stakater/actions/setup-kubectl@<full commit sha of a release> # vX.Y.Z
         with:
           version: v1.37.3
       - run: kubectl version --client

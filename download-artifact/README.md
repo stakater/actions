@@ -8,7 +8,7 @@ declares. Only `action.yml`, `dist/` and the licence are copied; nothing here is
 ## Usage
 
 ```yaml
-- uses: stakater/actions/download-artifact@<commit-sha> # main
+- uses: stakater/actions/download-artifact@<full commit sha of a release> # vX.Y.Z
   with:
     name: my-artifact
     path: out/

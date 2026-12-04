@@ -25,8 +25,12 @@ First release: the 24 actions Stakater workflows may use (ADR-002).
   `setup-kind`, `setup-kubectl` (A.6).
 - `docs/releasing.md`: the release routine (R.1).
 
-### Notes
-- Vendored `checkout` is v7.0.1 (upstream fix #2530); callers coming from v4/v5 should read
-  `checkout/README.md` for the breaking changes. Each action's README lists what it
-  does not support compared with the action it replaces.
-- Non-blocking follow-ups from the reviews are listed in `docs/roadmap.md`.
+Callers moving from the upstream actions: the vendored actions are newer majors than
+most Stakater workflows use today — `checkout` v7.0.1, `upload-artifact` v7.0.2,
+`download-artifact` v8.0.2, `github-script` v9.0.0 — and each README has a "Breaking
+changes for callers" section. Our own replacements implement only the inputs Stakater
+callers use; most READMEs list what is not supported, and the action's `inputs:` are
+the complete list. Non-blocking follow-ups from the reviews are in `docs/roadmap.md`.
+
+[Unreleased]: https://github.com/stakater/actions/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/stakater/actions/releases/tag/v0.1.0

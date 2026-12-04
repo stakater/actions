@@ -145,7 +145,10 @@ What the reviewers left as non-blocking:
 ## Human steps (not stories; owner actions)
 
 - Accept (or revise) ADR-001 to ADR-007 and approve the vision.
-- CODEOWNERS team for this repository (branch protection requires code-owner review).
+- CODEOWNERS team for this repository, and branch protection that requires an
+  approving and a code-owner review (today it requires neither).
 - Private vulnerability reporting on (SECURITY.md links to it).
+- Turn on immutable releases and add a `v*` tag ruleset (block update and delete)
+  before the first release (`docs/releasing.md`).
 - Org-level allow-list "only `stakater/*` actions" in both organisations (SA-9822),
   after M.1–M.3.

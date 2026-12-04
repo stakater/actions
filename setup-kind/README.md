@@ -21,7 +21,7 @@ Replaces: `curl` of `kind-linux-amd64` without verification (no third-party acti
 ## Usage
 
 ```yaml
-      - uses: stakater/actions/setup-kind@<commit-sha> # main
+      - uses: stakater/actions/setup-kind@<full commit sha of a release> # vX.Y.Z
         with:
           version: v0.33.0
       - run: kind create cluster --wait 120s

@@ -12,7 +12,10 @@ thing to pin.
 - The whole repository is released together as `vX.Y.Z`, through a GitHub release on
   a commit of `main`. `CHANGELOG.md` gets the release section in the same change.
 - Removing or changing a caller-used input or output is a **major** bump; a new action
-  or input is minor; a fix or a pinned-version bump is patch.
+  or input is minor; a fix or a pinned-version bump is patch. **While in 0.x** (SemVer
+  initial development), a breaking change bumps the minor version and is listed with
+  what callers must do; 1.0.0 is cut once Reloader and `stakater/.github` use only these
+  actions. The routine is `docs/releasing.md`.
 - Callers pin the **full commit SHA** of a release with the tag in a comment; their
   Renovate keeps it current.
 - A release tag is **never moved or deleted**.

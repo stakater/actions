@@ -21,7 +21,7 @@ Replaces: [`sigstore/cosign-installer`](https://github.com/sigstore/cosign-insta
 ## Usage
 
 ```yaml
-      - uses: stakater/actions/setup-cosign@<commit-sha> # main
+      - uses: stakater/actions/setup-cosign@<full commit sha of a release> # vX.Y.Z
         with:
           version: v3.1.6
       - run: cosign sign --yes "$IMAGE"

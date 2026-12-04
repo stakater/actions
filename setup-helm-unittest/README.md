@@ -21,10 +21,10 @@ Replaces: [`d3adb5/helm-unittest-action`](https://github.com/d3adb5/helm-unittes
 ## Usage
 
 ```yaml
-      - uses: stakater/actions/setup-helm@<commit-sha> # main
+      - uses: stakater/actions/setup-helm@<full commit sha of a release> # vX.Y.Z
         with:
           version: v3.20.2
-      - uses: stakater/actions/setup-helm-unittest@<commit-sha> # main
+      - uses: stakater/actions/setup-helm-unittest@<full commit sha of a release> # vX.Y.Z
       - run: helm unittest chart/reloader
 ```
 

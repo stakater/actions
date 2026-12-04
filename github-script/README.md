@@ -8,7 +8,7 @@ declares. Only `action.yml`, `dist/` and the licence are copied; nothing here is
 ## Usage
 
 ```yaml
-- uses: stakater/actions/github-script@<commit-sha> # main
+- uses: stakater/actions/github-script@<full commit sha of a release> # vX.Y.Z
   with:
     script: |
       return context.repo.repo

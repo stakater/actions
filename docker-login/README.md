@@ -16,7 +16,7 @@ No outputs.
 ## Usage
 
 ```yaml
-- uses: stakater/actions/docker-login@<commit-sha> # main
+- uses: stakater/actions/docker-login@<full commit sha of a release> # vX.Y.Z
   with:
     registry: ghcr.io
     username: stakater-user

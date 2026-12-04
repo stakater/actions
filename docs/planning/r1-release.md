@@ -21,10 +21,14 @@ Keep a Changelog 1.1.0 and Semantic Versioning 2.0.0 (references §12); GitHub's
 guidance to pin actions by full SHA (§1).
 
 ## Design
-- `docs/releasing.md`: when to release, how to pick the version, the steps (release PR
-  that moves `Unreleased` into a dated section → merge → `gh release create` on the
-  exact merge commit with the section as notes → verify the tag resolves to that
-  commit), what callers do, and the owner settings that make tags immutable.
+- `docs/releasing.md`: when to release, how to pick the version (including 0.x), the
+  steps (release PR that moves `Unreleased` into a dated section → merge with a merge
+  commit → dispatch every test workflow on that exact commit and require all green →
+  create the tag ref via the API, which fails if it exists → `gh release create
+  --verify-tag` with the section as notes → verify the tag is a commit ref to that
+  SHA), what callers pin, and the owner settings that make tags immutable.
+- The 15 action READMEs that showed `@<commit-sha> # main` now show a release pin.
+- ADR-006 (Proposed) states the 0.x rule.
 - `CHANGELOG.md`: `Unreleased` becomes `[0.1.0] - 2026-12-04`; a new empty `Unreleased`.
 - `README.md` "Versioning" points to `docs/releasing.md`.
 - Roadmap: R.1 🔨 now, ✅ once the release exists.
@@ -33,9 +37,10 @@ guidance to pin actions by full SHA (§1).
 ## Checks (red first)
 No automated check fits a one-off publish. Manual verification, run by the agent and
 recorded in the PR and Jira:
-1. `make verify` green on the release PR; CI green on the merge commit.
-2. After the release: `git ls-remote --tags origin v0.1.0` equals the merge commit;
-   `gh release view v0.1.0` shows the CHANGELOG section.
+1. `make verify` green on the release PR; every test workflow dispatched on the merge
+   commit and green.
+2. After the release: the tag ref is `commit <merge sha>`; `gh release view v0.1.0` shows
+   the CHANGELOG section.
 
 ## Human steps and outward-facing actions
 - Publishing the GitHub release (authorized by the owner for v0.1.0).

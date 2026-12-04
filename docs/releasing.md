@@ -14,35 +14,74 @@ every caller's Renovate proposes it. Cut one only with the owner's explicit appr
 
 Whole repository, `vX.Y.Z` (Semantic Versioning):
 
-| Change since the last release | Bump |
-|---|---|
-| A caller-used input or output removed or changed in meaning | major |
-| A new action, or a new input or output | minor |
-| A fix, or a pinned tool or vendored action updated with no interface change | patch |
+| Change since the last release | From 1.0.0 on | While in 0.x |
+|---|---|---|
+| A caller-used input or output removed or changed in meaning | major | minor (`0.Y+1.0`) |
+| A new action, or a new input or output | minor | minor |
+| A fix, or a pinned tool or vendored action updated with no interface change | patch | patch |
+
+While in 0.x, a breaking change is listed under `### Removed` or `### Changed` with
+what callers must do. 1.0.0 is cut once Reloader and `stakater/.github` use only these
+actions (M.1, M.2) and the interface has held through them.
 
 Read the `Unreleased` section of `CHANGELOG.md`: it must already list every user-visible
 change (each PR adds its line). If something is missing, fix the CHANGELOG first.
 
 ## Steps
 
-1. **Release PR.** On a branch `release/vX.Y.Z` from `main`: in `CHANGELOG.md`, rename
-   `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, and add a new empty
-   `## [Unreleased]` above it. Open a PR titled `release: vX.Y.Z`. It is reviewed like
-   any other PR; `make verify` and CI must be green.
-2. **Merge** it. Note the merge commit's full SHA (`git rev-parse origin/main` right
-   after the merge, or `gh pr view <n> --json mergeCommit`).
-3. **Check that commit is green**: every check on it passed
-   (`gh api repos/stakater/actions/commits/<sha>/check-runs`).
-4. **Publish the release on exactly that commit**, with the CHANGELOG section as notes:
+1. **Release PR.** On a branch `release/vX.Y.Z` from `main`, in `CHANGELOG.md`:
+   - rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD` and add a new empty
+     `## [Unreleased]` above it (re-date it if the merge slips to another day);
+   - update the link references at the bottom:
+     `[Unreleased]: https://github.com/stakater/actions/compare/vX.Y.Z...HEAD` and
+     `[X.Y.Z]: https://github.com/stakater/actions/releases/tag/vX.Y.Z`.
+
+   Open a PR titled `release: vX.Y.Z`. It is reviewed like any other PR; `make verify`
+   and CI must be green.
+2. **Merge** it with a merge commit. Take the commit from GitHub, not from a local ref
+   (another merge could land in between):
+   `sha=$(gh pr view <n> --repo stakater/actions --json mergeCommit -q .mergeCommit.oid)`.
+3. **Run every test against exactly that commit.** The action test workflows run on
+   pull requests only, so the merge commit itself has only `verify`. While `main` is
+   still `$sha`, dispatch them all and require every run on `$sha` to succeed:
 
    ```sh
-   gh release create vX.Y.Z --repo stakater/actions --target <full sha> \
-     --title vX.Y.Z --notes-file <the section, saved to a file>
+   test "$(gh api repos/stakater/actions/commits/main -q .sha)" = "$sha"
+   for wf in .github/workflows/test-*.yaml; do
+     gh workflow run "$(basename "$wf")" --repo stakater/actions --ref main
+   done
+   # then, once they finish: every run of each test workflow for $sha must be "success"
+   gh run list --repo stakater/actions --commit "$sha" --json workflowName,conclusion
    ```
 
-5. **Verify**: `git ls-remote --tags https://github.com/stakater/actions vX.Y.Z` prints
-   `<full sha>`, and `gh release view vX.Y.Z --repo stakater/actions` shows the notes.
-6. Record the release (tag and SHA) on the Jira story and in the roadmap if it closes one.
+   This also re-checks that the pinned download URLs and signatures still verify. If
+   `main` moved before the dispatch, start again from the new commit or stop.
+4. **Create the tag first, on that commit.** Creating the ref fails (HTTP 422) if the
+   tag already exists, so a release can never attach to a wrong, older tag:
+
+   ```sh
+   gh api repos/stakater/actions/git/refs -f ref="refs/tags/vX.Y.Z" -f sha="$sha"
+   ```
+
+5. **Publish the release on that tag**, with the CHANGELOG section as notes.
+   `--verify-tag` refuses to create a tag, so the release can only use the one from
+   step 4:
+
+   ```sh
+   awk '/^## \[X.Y.Z\]/{f=1;next} /^## \[/{f=0} f' CHANGELOG.md > notes.md
+   gh release create vX.Y.Z --repo stakater/actions --verify-tag \
+     --title vX.Y.Z --notes-file notes.md --latest
+   ```
+
+6. **Verify**: the tag is a commit ref to `$sha`, and the release shows the notes:
+
+   ```sh
+   gh api repos/stakater/actions/git/ref/tags/vX.Y.Z -q '.object.type + " " + .object.sha'
+   # expect: commit <sha>
+   gh release view vX.Y.Z --repo stakater/actions
+   ```
+
+7. Record the release (tag and SHA) on the Jira story and in the roadmap if it closes one.
 
 A release tag is **never moved or deleted**. A bad release is fixed by the next one.
 
@@ -56,8 +95,10 @@ Their own Renovate (the `github-actions` manager) keeps the SHA and the comment 
 
 ## Owner settings that make tags immutable
 
-⚠️ Not set yet; until they are, "never moved" is a rule, not a guarantee:
+⚠️ Not set (checked 2026-12-04: immutable releases disabled, no rulesets). Until they
+are, "never moved" is a rule, not a guarantee:
 
-- a tag ruleset for `v*` that blocks updates and deletions (and restricts creation to
-  the release managers);
-- GitHub "immutable releases" for the repository.
+- GitHub "immutable releases" for the repository. Turn it on **before** a release:
+  ⚠️ as far as we know it protects only releases published after it is enabled.
+- A tag ruleset for `v*` that blocks updates and deletions (and restricts creation to
+  the release managers).
