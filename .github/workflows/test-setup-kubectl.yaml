@@ -112,7 +112,7 @@ jobs:
           expect_fail "sha256 mismatch for kubectl " setup-kubectl/zeroed.sh
           sed 's/krel-staging@/someone-else@/' setup-kubectl/install.sh > setup-kubectl/wrong-identity.sh
           # cosign itself must reject the signer (not e.g. a network error)
-          expect_fail "failed to verify certificate identity: no matching CertificateIdentity" setup-kubectl/wrong-identity.sh
+          expect_fail "none of the expected identities matched" setup-kubectl/wrong-identity.sh
           # last: corrupt the cosign pin this script installs through
           sed -i -E 's/sha=[0-9a-f]{64}/sha=0000000000000000000000000000000000000000000000000000000000000000/' setup-cosign/install.sh
           expect_fail "sha256 mismatch for cosign-linux-" setup-kubectl/install.sh
