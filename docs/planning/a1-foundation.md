@@ -2,7 +2,7 @@
 
 > **Written after the implementation** (method deviation, see `docs/method.md`). It records what was built and why, so a cold session can maintain it.
 
-Story: `docs/roadmap.md` A.1 (👍 Approved 2026-12-04). PR #1. Jira SA-9916.
+Story: `docs/roadmap.md` A.1 (✅ Done; approved 2026-12-04). PR #1. Jira SA-9916.
 
 ## Why (one paragraph)
 A repository that enforces "only our actions" on others must meet it first, and must

@@ -13,9 +13,12 @@ Read `CLAUDE.md` first if you have not. A version bump is routine work: no story
    `hack/update-checksum.sh <owner/repo> <tag> <asset>`, then confirm the value against
    the upstream's own checksums file for that release. Never take a checksum from a
    file you just downloaded alone.
-3. **Signature.** If the action verifies a signature (setup-trivy, setup-goreleaser),
-   confirm the new release is signed with the same identity; if setup-cosign moves,
-   move the cosign pin inside setup-trivy and setup-goreleaser too.
+3. **Signature.** If the action verifies a signature (setup-trivy, setup-yq,
+   setup-kubectl, setup-goreleaser), confirm the new release is signed with the same
+   identity. If cosign moves: update the checksum table in `setup-cosign/install.sh`,
+   the `COSIGN_VERSION` in setup-trivy, setup-yq and setup-kubectl `action.yml` (their
+   tests check they equal setup-cosign's), and setup-goreleaser's own copy (version
+   and checksums in its `action.yml`).
 4. Add the new version to the table and move the default. Keep older versions that
    callers still pin.
 5. `CHANGELOG.md` line under `Unreleased`. `make verify`; push; the action's test

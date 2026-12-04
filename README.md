@@ -72,7 +72,8 @@ inputs:
 
 - Format: `# renovate: datasource=<datasource> depName=<name> [versioning=<scheme>]`, next line
   `<key>: <version>` (any key, e.g. `default:` or `FOO_VERSION:`).
-- Write the version **without** a leading `v`; a `v` on the upstream tag is stripped.
+- The scripts accept the version with or without a leading `v`. Renovate strips a `v`
+  from upstream tags, so after a bump the value may lose its `v`; both work.
 - Renovate waits `minimumReleaseAge: 7 days` before proposing a release.
 - **Renovate cannot update checksums.** Its PR bumps the version only; CI then fails on the stale
   sha256. Add the new checksums in the same PR:
@@ -93,14 +94,14 @@ inputs:
    version on `ubuntu-24.04` and `ubuntu-24.04-arm`, and a bad checksum fails).
 3. Run `make verify` (CI runs exactly this).
 4. Add a row to the index below and a line under `Unreleased` in `CHANGELOG.md`. Open a PR
-   citing the story; it needs an approving and a code-owner review.
+   citing the story; merge needs the checks green. ⚠️ Branch protection does not yet require an approving or code-owner review (owner step: CODEOWNERS + protection); record each review as a PR comment.
 
 Adding an action is a story (`docs/roadmap.md`, approved first, planning doc from
 `docs/planning/TEMPLATE.md`); the `/add-action` skill walks through it.
 
 ## Actions
 
-(#N) is the pull request that adds the action; the link works once it is merged.
+(#N) is the pull request that added the action.
 
 | Action | Kind | Replaces | Description |
 |--------|------|----------|-------------|
