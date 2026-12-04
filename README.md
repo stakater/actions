@@ -90,9 +90,34 @@ inputs:
 
 ## Actions
 
+(#N) is the pull request that adds the action; the link works once it is merged.
+
 | Action | Kind | Replaces | Description |
 |--------|------|----------|-------------|
-| _(none yet)_ | | | |
+| [`check-semver-increased`](check-semver-increased/) | own | `aleoyakas/check-semver-increased-action` | Fail unless a version increased (#5) |
+| [`checkout`](checkout/) | vendored | `actions/checkout` | Check out a repository (#2) |
+| [`create-pull-request`](create-pull-request/) | own | `peter-evans/create-pull-request` | Commit changes to a branch and open/update a PR (#5) |
+| [`docker-build-push`](docker-build-push/) | own | `docker/build-push-action` | buildx build/push with digest output; no cache inputs (#4) |
+| [`docker-login`](docker-login/) | own | `docker/login-action` | Log in to a registry, password via stdin (#4) |
+| [`download-artifact`](download-artifact/) | vendored | `actions/download-artifact` | Download a workflow artifact (#2) |
+| [`ghcr-cleanup`](ghcr-cleanup/) | own | `dataaxiom/ghcr-cleanup-action` | Delete GHCR package versions by tag, safely (#5) |
+| [`github-script`](github-script/) | vendored | `actions/github-script` | Run JavaScript against the GitHub API (#2) |
+| [`helm-gh-pages`](helm-gh-pages/) | own | `stefanprodan/helm-gh-pages` | Package charts and publish to a gh-pages index (#5) |
+| [`repository-dispatch`](repository-dispatch/) | own | `peter-evans/repository-dispatch` | Send a repository_dispatch event (#5) |
+| [`semver-tag`](semver-tag/) | own | `anothrNick/github-tag-action` | Compute and create the next semver tag (#5) |
+| [`setup-buildx`](setup-buildx/) | own | `docker/setup-buildx-action` | docker-container builder, BuildKit pinned by digest (#4) |
+| [`setup-cosign`](setup-cosign/) | installer | `sigstore/cosign-installer` | Install cosign (#6) |
+| [`setup-go`](setup-go/) | own | `actions/setup-go` | Install Go, verified; no cache; GOTOOLCHAIN=local (#3) |
+| [`setup-goreleaser`](setup-goreleaser/) | installer | `goreleaser/goreleaser-action` | Install GoReleaser, cosign-verified (#3) |
+| [`setup-helm`](setup-helm/) | installer | `azure/setup-helm` | Install Helm v3/v4 (#6) |
+| [`setup-helm-unittest`](setup-helm-unittest/) | installer | `d3adb5/helm-unittest-action` | Install the helm-unittest plugin without its unverified hook (#6) |
+| [`setup-kind`](setup-kind/) | installer | `(curl in callers)` | Install kind (#6) |
+| [`setup-kubectl`](setup-kubectl/) | installer | `(curl in callers)` | Install kubectl (#6) |
+| [`setup-qemu`](setup-qemu/) | own | `docker/setup-qemu-action` | Register QEMU binfmt, image pinned by digest (#4) |
+| [`setup-trivy`](setup-trivy/) | installer | `aquasecurity/trivy-action` | Install trivy, cosign-verified checksums (#6) |
+| [`setup-yq`](setup-yq/) | installer | `mikefarah/yq` | Install yq (#6) |
+| [`slack-notify`](slack-notify/) | own | `8398a7/action-slack` | Post a job status to a Slack webhook (#5) |
+| [`upload-artifact`](upload-artifact/) | vendored | `actions/upload-artifact` | Upload a workflow artifact (#2) |
 
 ## Security
 
