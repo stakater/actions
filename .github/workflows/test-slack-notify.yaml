@@ -83,3 +83,20 @@ jobs:
           jq -e --arg repo "$REPO" '.body.attachments[0].fields[0].value | contains("|" + $repo + ">")' "$r/0.json"
           jq -e '.body == {"blocks":[{"type":"section","text":{"type":"mrkdwn","text":"hello"}}]}' "$r/1.json"
           test "$BAD" = failure
+
+      - name: Rejections name their reason
+        run: |
+          set -euo pipefail
+          fails() { # reason, then STATUS CUSTOM_PAYLOAD
+            local out="$RUNNER_TEMP/out"
+            if WEBHOOK_URL="$HOOK" STATUS="$2" FIELDS=repo CUSTOM_PAYLOAD="$3" GH_TOKEN="" ./slack-notify/slack-notify.sh > "$out" 2>&1; then
+              echo "expected failure: $1"; cat "$out"; exit 1
+            fi
+            grep -qF -- "$1" "$out" || { echo "missing reason: $1"; cat "$out"; exit 1; }
+            echo "ok: $1"
+          }
+          fails "custom-payload is not a strict JSON object (JavaScript object literals are not supported)" custom "{ attachments: [{ color: 'danger', text: 'x' }] }"
+          fails "custom-payload is not a strict JSON object" custom '["not", "an", "object"]'
+          fails "status is custom but custom-payload is empty" custom ""
+          fails "unknown status 'Success'" Success ""
+          test "$(find "$RUNNER_TEMP/requests" -name '*.json' | wc -l)" -eq 2

@@ -1,19 +1,19 @@
 name: ghcr-cleanup
-description: Delete tagged image versions (and their platform manifests) from a GHCR container package (replaces dataaxiom/ghcr-cleanup-action for delete-tags).
+description: Delete tagged image versions (with their unshared platform manifests and cosign artifacts) from a GHCR container package (replaces dataaxiom/ghcr-cleanup-action for delete-tags).
 inputs:
   token:
     description: Token with read:packages and delete:packages on the package.
     required: true
   owner:
-    description: Package owner (user or organization). Overridden per entry by a full image reference in delete-tags.
+    description: Package owner (user or organization). No default; required with bare tags. With full references it may be omitted, and if set must match them.
     required: false
-    default: ${{ github.repository_owner }}
+    default: ""
   package:
-    description: Container package name. Overridden per entry by a full image reference in delete-tags.
+    description: Container package name. No default; required with bare tags. With full references it may be omitted, and if set must match them.
     required: false
-    default: ${{ github.event.repository.name }}
+    default: ""
   delete-tags:
-    description: "Comma- or newline-separated tags to delete. Each entry is a tag (v1.2.3) or a full image reference (ghcr.io/owner/package:v1.2.3)."
+    description: "Comma- or newline-separated. Either all bare tags (v1.2.3) or all full references (ghcr.io/owner/package:v1.2.3) to one package; no digests."
     required: true
   dry-run:
     description: "true to list what would be deleted without deleting."

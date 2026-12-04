@@ -34,9 +34,9 @@ upstream (snake_case) so migration is a `uses:` change.
 | `charts_url` | `https://<owner>.github.io/<repository>` | Base URL in `index.yaml`; `/<target_dir>` is appended unless `target_dir` is `.` or `docs`. |
 | `owner` | repository owner | |
 | `repository` | current repository name | |
-| `branch` | `gh-pages` | |
-| `target_dir` | `.` | Where packages and `index.yaml` go. |
-| `linting` | `on` | `off` skips `helm lint`. |
+| `branch` | `gh-pages` | Must be a valid branch name. |
+| `target_dir` | `.` | Where packages and `index.yaml` go. Relative, without `..`. |
+| `linting` | `on` | Exactly `on` or `off` (upstream's values); `off` skips `helm lint`. |
 | `commit_username` / `commit_email` | `github.actor` | Commit identity. |
 
 No outputs.

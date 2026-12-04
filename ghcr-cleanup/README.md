@@ -1,7 +1,7 @@
 # ghcr-cleanup
 
-Deletes tagged images from a GHCR container package with `gh api`, including the platform and
-attestation manifests of a multi-arch image. Replaces
+Deletes tagged images from one GHCR container package with `gh api`, together with the platform
+manifests and cosign artifacts that belong only to them. Replaces
 [`dataaxiom/ghcr-cleanup-action`](https://github.com/dataaxiom/ghcr-cleanup-action) for `delete-tags`.
 
 ## Usage
@@ -18,29 +18,40 @@ attestation manifests of a multi-arch image. Replaces
 | Input | Default | Description |
 |---|---|---|
 | `token` | (required) | `read:packages` and `delete:packages` on the package. |
-| `owner` | repository owner | Package owner (user or organization, detected). |
-| `package` | repository name | Package name; may contain `/` (e.g. `charts/reloader`). |
-| `delete-tags` | (required) | Comma- or newline-separated. Each entry is a **tag** (`v1.2.3`) or a **full image reference** (`ghcr.io/owner/package:v1.2.3`). |
-| `dry-run` | `false` | List what would be deleted. |
+| `owner` | `''` | Package owner (user or organization, detected). Required with bare tags. |
+| `package` | `''` | Package name; may contain `/` (e.g. `charts/reloader`). Required with bare tags. |
+| `delete-tags` | (required) | Comma- or newline-separated. Either **all bare tags** (`v1.2.3`) or **all full references** (`ghcr.io/owner/package:v1.2.3`), all in one package. |
+| `dry-run` | `false` | Exactly `true` or `false`. `true` lists what would be deleted. |
 
 No outputs.
 
-**Full references.** dataaxiom expects bare tag names; `reloader-enterprise` passes full references
-(`${GHCR_IMAGE_REPOSITORY}:${TAG}`). This action accepts both: for a reference, `ghcr.io/` is stripped and
-owner, package and tag are taken from it, overriding the `owner`/`package` inputs for that entry.
+**No implicit package.** `owner` and `package` have no defaults: a delete tool should not guess. With
+bare tags both are required. With full references they come from the references; every reference must
+name the same package, and if `owner`/`package` are also set they must match. dataaxiom expected bare
+tags; `reloader-enterprise` passes full references (`${GHCR_IMAGE_REPOSITORY}:${TAG}`), which work as is.
+Note that its repository owner is `stakater-ab` while the image lives under `ghcr.io/stakater`.
 
 ## Behaviour
 
-- For each tag: find the package version carrying it, read its manifest from the registry, and delete
-  the version plus every **untagged** version it references (platform images, attestations).
-- A tag that is not found is a warning, not a failure.
-- If the version carries other tags too, deleting it would remove them as well: the action refuses
-  and fails for that entry (dataaxiom re-tags around this; nobody here relies on it).
+1. **Validate every entry first** (no API calls): form, `ghcr.io/` prefix, tag syntax, owner and package
+   syntax, a single package. Digest references (`@sha256:...`) are rejected. Any error stops the run
+   before anything is read or deleted.
+2. **Plan**, reading the package versions (all pages) and manifests from the registry:
+   - the version carrying each tag. A tag that is not found is a warning. If that version also carries
+     tags that are not being deleted, the run fails and **nothing** is deleted (deleting it would remove
+     those tags too; dataaxiom re-tags around this, nobody here relies on it);
+   - for a multi-arch index, its untagged child manifests (platform images, attestations), **except**
+     children that another tagged index in the package also references: those are kept, with a warning;
+   - cosign artifacts of every digest above: versions tagged `sha256-<hex>.sig`, `.att`, `.sbom`, only
+     when that is the version's only tag (otherwise kept, with a warning).
+3. **Delete** the plan in that order (index first), or print it in dry-run.
 
 ## Not supported (no caller uses them)
 
 `delete-untagged`, `keep-n-tagged`/`keep-n-untagged`, `older-than`, `delete-ghost-images`,
 `delete-orphaned-images`, wildcards/regex, `exclude-tags`, `validate`, multiple packages per call.
 `delete-untagged` is left out on purpose: an untagged version is often a platform manifest of a
-still-tagged multi-arch image, and deleting it breaks that image. A child manifest that is also
-referenced by a *different* tagged index is not detected (rare: identical builds under two indexes).
+still-tagged multi-arch image, and deleting it breaks that image.
+
+Tested only against stubs of `gh` and the registry (`testdata/`); the first real run will be the
+first real deletion.

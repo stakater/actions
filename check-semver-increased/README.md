@@ -22,11 +22,12 @@ Checks that one version is greater than another by SemVer 2.0 precedence, in bas
 |---|---|---|
 | `current-version` | (required) | The new version. |
 | `previous-version` | (required) | The version to beat. May be a pre-release. |
-| `allow-pre-release` | `false` | Allow `current-version` to be a pre-release (`3.0.0-beta.1`). |
+| `allow-pre-release` | `false` | Exactly `true` or `false`. Allow `current-version` to be a pre-release (`3.0.0-beta.1`). |
 
 | Output | Description |
 |---|---|
 | `is-version-increased` | `true` or `false`. |
 
 Like upstream, an invalid version (or a pre-release `current-version` without `allow-pre-release`)
-fails the step. A leading `v` is accepted. Build metadata (`+build.1`) does not affect precedence.
+fails the step. A leading `v` is accepted. Numbers of any size compare correctly
+(no 64-bit overflow) and alphanumeric identifiers compare in ASCII order (`Beta` < `alpha`), per the spec. Build metadata (`+build.1`) does not affect precedence.

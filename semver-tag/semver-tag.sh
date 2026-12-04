@@ -3,6 +3,15 @@
 # (DEFAULT_BUMP, WITH_V, CUSTOM_TAG, DRY_RUN; repo tag context, "compare" history, API tagging).
 set -euo pipefail
 
+for pair in "with-v=$WITH_V" "dry-run=$DRY_RUN"; do
+  [[ "${pair#*=}" == "true" || "${pair#*=}" == "false" ]] ||
+    { echo "::error::input ${pair%%=*} must be true or false, got '${pair#*=}'"; exit 1; }
+done
+# custom-tag is any safe tag name, not only semver: callers create merge-<n> and chart-v<x.y.z>.
+if [[ -n "$CUSTOM_TAG" ]] && ! { [[ "$CUSTOM_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]] && git check-ref-format "refs/tags/${CUSTOM_TAG}"; }; then
+  echo "::error::input custom-tag '$CUSTOM_TAG' is not a valid tag name (letters, digits, . _ -)"
+  exit 1
+fi
 case "$DEFAULT_BUMP" in major | minor | patch | none) ;; *)
   echo "::error::default-bump must be major, minor, patch or none, got '$DEFAULT_BUMP'"; exit 1 ;;
 esac

@@ -57,6 +57,7 @@ jobs:
 
       - name: Commit with a major marker
         run: |
+          set -euo pipefail
           git commit -q --allow-empty -m "breaking #major"
       - name: Major marker wins over default bump
         id: major
@@ -64,7 +65,9 @@ jobs:
         with: { default-bump: patch, dry-run: "true" }
 
       - name: Tag HEAD, then nothing has changed
-        run: git tag 2.0.0 && git push -q origin 2.0.0
+        run: |
+          set -euo pipefail
+          git tag 2.0.0 && git push -q origin 2.0.0
       - name: No new commits
         id: same
         uses: ./actions/semver-tag
@@ -111,3 +114,23 @@ jobs:
           check pushed "$PUSHED" 2.0.1
           cat "$RUNNER_TEMP/gh-args"
           check gh-call "$(cat "$RUNNER_TEMP/gh-args")" "api --method POST repos/${REPO}/git/refs -f ref=refs/tags/2.0.1 -f sha=$(git rev-parse HEAD)"
+
+      - name: Rejections name their reason and create nothing
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/gh-args"
+          fails() { # reason, then WITH_V DRY_RUN CUSTOM_TAG
+            local out="$RUNNER_TEMP/out"
+            if GH_TOKEN=x DEFAULT_BUMP=patch WITH_V="$2" DRY_RUN="$3" CUSTOM_TAG="$4" GITHUB_OUTPUT=/dev/null \
+              ./actions/semver-tag/semver-tag.sh > "$out" 2>&1; then
+              echo "expected failure: $1"; cat "$out"; exit 1
+            fi
+            grep -qF -- "$1" "$out" || { echo "missing reason: $1"; cat "$out"; exit 1; }
+            echo "ok: $1"
+          }
+          fails "input with-v must be true or false, got 'True'" True false ""
+          fails "input dry-run must be true or false, got 'yes'" false yes ""
+          fails "input dry-run must be true or false, got ''" false "" ""
+          fails "input custom-tag 'bad tag' is not a valid tag name" false false "bad tag"
+          fails "input custom-tag 'a..b' is not a valid tag name" false false "a..b"
+          test ! -s "$RUNNER_TEMP/gh-args"

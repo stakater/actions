@@ -1,0 +1,7 @@
+[
+  {"id": 101, "name": "sha256:1111111111111111111111111111111111111111111111111111111111111111", "metadata": {"container": {"tags": ["v1.0.0"]}}},
+  {"id": 102, "name": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "metadata": {"container": {"tags": []}}},
+  {"id": 103, "name": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "metadata": {"container": {"tags": []}}},
+  {"id": 104, "name": "sha256:3333333333333333333333333333333333333333333333333333333333333333", "metadata": {"container": {"tags": ["sha256-1111111111111111111111111111111111111111111111111111111111111111.sig"]}}},
+  {"id": 105, "name": "sha256:4444444444444444444444444444444444444444444444444444444444444444", "metadata": {"container": {"tags": ["sha256-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.att", "keep-me"]}}}
+]

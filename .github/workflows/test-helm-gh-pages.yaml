@@ -59,7 +59,9 @@ jobs:
           commit_email: stakater@example.com
 
       - name: Bump the chart
-        run: sed -i 's/1.2.3/1.2.4/' "$CHARTS/demo/Chart.yaml"
+        run: |
+          set -euo pipefail
+          sed -i 's/1.2.3/1.2.4/' "$CHARTS/demo/Chart.yaml"
       - name: Publish 1.2.4 (merges into the index)
         uses: ./helm-gh-pages
         with: *publish
@@ -75,3 +77,23 @@ jobs:
           cat "$RUNNER_TEMP/index.yaml"
           grep -q 'https://charts.example.com/demo-1.2.3.tgz' "$RUNNER_TEMP/index.yaml"
           grep -q 'https://charts.example.com/demo-1.2.4.tgz' "$RUNNER_TEMP/index.yaml"
+
+      - name: Rejections name their reason and push nothing
+        run: |
+          set -euo pipefail
+          before=$(git -C "$RUNNER_TEMP/pages.git" rev-parse gh-pages)
+          fails() { # reason, then TARGET_DIR LINTING BRANCH
+            local out="$RUNNER_TEMP/out"
+            if TOKEN=x CHARTS_DIR="$CHARTS" CHARTS_URL="" OWNER=acme REPOSITORY=charts TARGET_DIR="$2" LINTING="$3" BRANCH="$4" \
+              COMMIT_USERNAME=t COMMIT_EMAIL=t@t ./helm-gh-pages/helm-gh-pages.sh > "$out" 2>&1; then
+              echo "expected failure: $1"; cat "$out"; exit 1
+            fi
+            grep -qF -- "$1" "$out" || { echo "missing reason: $1"; cat "$out"; exit 1; }
+            echo "ok: $1"
+          }
+          fails "input target_dir must be a relative path without '..', got '../x'" ../x on gh-pages
+          fails "input target_dir must be a relative path without '..', got 'docs/../../x'" docs/../../x on gh-pages
+          fails "input target_dir must be a relative path without '..', got '/tmp'" /tmp on gh-pages
+          fails "input linting must be on or off, got 'yes'" docs yes gh-pages
+          fails "input branch 'a..b' is not a valid branch name" docs on a..b
+          test "$(git -C "$RUNNER_TEMP/pages.git" rev-parse gh-pages)" = "$before"

@@ -1,72 +1,137 @@
 #!/usr/bin/env bash
-# For each tag: find the GHCR package version carrying it, delete that version and, for a
-# multi-arch index, the untagged platform/attestation manifests it references.
+# Deletes tagged images from one GHCR container package. Three phases, so a bad entry never
+# leaves a partial deletion behind:
+#   1. parse and validate every delete-tags entry (no API calls);
+#   2. read the package and plan: the tagged version, its untagged child manifests that no
+#      other tagged image references, and cosign .sig/.att/.sbom versions of those digests;
+#   3. delete the plan (or print it in dry-run).
 set -euo pipefail
 shopt -s inherit_errexit
+export LC_ALL=C
 
-manifest_accept='application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'
+die() { echo "::error::$*"; exit 1; }
+trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; printf '%s' "${s%"${s##*[![:space:]]}"}"; }
 
-# Prints the digests a manifest references (empty for a single-platform image).
-child_digests() { # owner package digest
-  local token
-  token=$(printf 'user = "x:%s"\n' "$GH_TOKEN" |
-    curl -sSf --retry 3 -K - "https://ghcr.io/token?scope=repository:${1}/${2}:pull" | jq -r .token)
-  echo "::add-mask::${token}"
-  printf 'header = "Authorization: Bearer %s"\n' "$token" |
-    curl -sSf --retry 3 -K - -H "Accept: ${manifest_accept}" "https://ghcr.io/v2/${1}/${2}/manifests/${3}" |
-    jq -r '.manifests[]?.digest'
-}
+OWNER_RE='^[a-z0-9]([a-z0-9-]{0,38})$'
+PACKAGE_RE='^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*$'
+TAG_RE='^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$'
+COSIGN_RE='^sha256-[0-9a-f]{64}\.(sig|att|sbom)$'
 
-rc=0
-while IFS= read -r entry; do
-  entry="$(echo "$entry" | xargs)"
+[[ "$DRY_RUN" == "true" || "$DRY_RUN" == "false" ]] || die "input dry-run must be true or false, got '$DRY_RUN'"
+
+# --- 1. validate ---------------------------------------------------------------------------
+# shellcheck disable=SC2153 # OWNER and PACKAGE come from the action env
+owner="${OWNER,,}" package="${PACKAGE,,}"
+tags=() form=""
+while IFS= read -r raw; do
+  entry=$(trim "$raw")
   [[ -n "$entry" ]] || continue
-  # shellcheck disable=SC2153 # OWNER and PACKAGE come from the action env
-  owner="$OWNER" package="$PACKAGE" tag="$entry"
-  # Full reference ([ghcr.io/]owner/package[/sub]:tag): take owner and package from it.
-  if [[ "$entry" == */* ]]; then
+  [[ "$entry" != *@* ]] || die "'$entry' is a digest reference; pass a tag"
+  this=bare
+  [[ "$entry" == */* ]] && this=full
+  [[ -z "$form" || "$form" == "$this" ]] || die "delete-tags mixes bare tags and full image references; use one form"
+  form="$this" tag="$entry"
+  if [[ "$this" == full ]]; then
     ref="${entry#ghcr.io/}"
-    [[ "$ref" == *:* ]] || { echo "::error::image reference '$entry' has no tag"; rc=1; continue; }
+    [[ "$ref" != "$entry" ]] || die "image reference '$entry' must start with ghcr.io/"
+    [[ "$ref" == */*:* ]] || die "image reference '$entry' must be ghcr.io/<owner>/<package>:<tag>"
     tag="${ref##*:}" path="${ref%:*}"
-    owner="${path%%/*}" package="${path#*/}"
+    ref_owner="${path%%/*}" ref_package="${path#*/}"
+    ref_owner="${ref_owner,,}" ref_package="${ref_package,,}"
+    # The owner/package inputs (or the first reference) fix the package; every entry must match.
+    [[ -z "$owner" || "$owner" == "$ref_owner" ]] || die "'$entry' is owned by '$ref_owner', not '$owner'"
+    [[ -z "$package" || "$package" == "$ref_package" ]] || die "'$entry' is in package '$ref_package', not '$package'"
+    owner="$ref_owner" package="$ref_package"
   fi
-  owner="${owner,,}" package="${package,,}"
-  [[ "$tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || { echo "::error::invalid tag '$tag' in '$entry'"; rc=1; continue; }
-
-  owner_type=$(gh api "users/${owner}" | jq -r .type)
-  if [[ "$owner_type" == "Organization" ]]; then scope="orgs/${owner}"; else scope="users/${owner}"; fi
-  api="${scope}/packages/container/${package//\//%2F}/versions"
-  versions=$(gh api --paginate "${api}?per_page=100" | jq -s 'add // []')
-
-  version=$(jq -c --arg t "$tag" 'map(select(.metadata.container.tags | index($t))) | first // empty' <<<"$versions")
-  if [[ -z "$version" ]]; then
-    echo "::warning::tag ${tag} not found in ghcr.io/${owner}/${package}; nothing to delete"
-    continue
-  fi
-  others=$(jq -r --arg t "$tag" '.metadata.container.tags - [$t] | join(", ")' <<<"$version")
-  if [[ -n "$others" ]]; then
-    # Deleting the version would also delete these tags; refuse rather than surprise.
-    echo "::error::ghcr.io/${owner}/${package}:${tag} shares its version with tags [${others}]; not deleting"
-    rc=1
-    continue
-  fi
-
-  digest=$(jq -r .name <<<"$version")
-  ids=("$(jq -r .id <<<"$version")")
-  descr=("${tag} (${digest})")
-  children=$(child_digests "$owner" "$package" "$digest")
-  for child in $children; do
-    child_id=$(jq -r --arg d "$child" 'map(select(.name == $d and (.metadata.container.tags | length) == 0)) | first | .id // empty' <<<"$versions")
-    if [[ -n "$child_id" ]]; then ids+=("$child_id"); descr+=("  child ${child}"); fi
-  done
-
-  for i in "${!ids[@]}"; do
-    if [[ "$DRY_RUN" == "true" ]]; then
-      echo "Dry run: would delete ghcr.io/${owner}/${package} version ${ids[i]}: ${descr[i]}"
-    else
-      gh api --method DELETE "${api}/${ids[i]}" >/dev/null
-      echo "Deleted ghcr.io/${owner}/${package} version ${ids[i]}: ${descr[i]}"
-    fi
-  done
+  [[ "$tag" =~ $TAG_RE ]] || die "invalid tag '$tag' in '$entry'"
+  tags+=("$tag")
 done < <(tr ',' '\n' <<<"$DELETE_TAGS")
-exit "$rc"
+(( ${#tags[@]} > 0 )) || die "delete-tags is empty"
+[[ -n "$owner" && -n "$package" ]] || die "owner and package are required with bare tags (or pass ghcr.io/<owner>/<package>:<tag> references)"
+[[ "$owner" =~ $OWNER_RE ]] || die "invalid owner '$owner'"
+[[ "$package" =~ $PACKAGE_RE ]] || die "invalid package '$package'"
+image="ghcr.io/${owner}/${package}"
+deleting=$(printf '%s\n' "${tags[@]}" | jq -R . | jq -sc .)
+
+# --- 2. read and plan ----------------------------------------------------------------------
+owner_type=$(gh api "users/${owner}" | jq -r .type)
+if [[ "$owner_type" == "Organization" ]]; then scope="orgs/${owner}"; else scope="users/${owner}"; fi
+api="${scope}/packages/container/${package//\//%2F}/versions"
+versions=$(gh api --paginate "${api}?per_page=100" | jq -s 'add // []')
+
+registry_token=$(printf 'user = "x:%s"\n' "$GH_TOKEN" |
+  curl -sSf --retry 3 -K - "https://ghcr.io/token?scope=repository:${owner}/${package}:pull" | jq -r .token)
+echo "::add-mask::${registry_token}"
+# Digests a manifest references (platform images, attestations); empty for a single image.
+children_of() {
+  printf 'header = "Authorization: Bearer %s"\n' "$registry_token" |
+    curl -sSf --retry 3 -K - \
+      -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+      "https://ghcr.io/v2/${owner}/${package}/manifests/$1" | jq -r '.manifests[]?.digest'
+}
+by_tag() { jq -c --arg t "$1" 'map(select(.metadata.container.tags | index($t))) | first // empty' <<<"$versions"; }
+
+plan_ids=() plan_text=() digests=()
+for tag in "${tags[@]}"; do
+  version=$(by_tag "$tag")
+  if [[ -z "$version" ]]; then
+    echo "::warning::${image}:${tag} not found; nothing to delete for it"
+    continue
+  fi
+  others=$(jq -r --argjson d "$deleting" '.metadata.container.tags - $d | join(", ")' <<<"$version")
+  # Deleting the version would also delete these tags; refuse rather than surprise.
+  [[ -z "$others" ]] || die "${image}:${tag} shares its version with tags [${others}] not being deleted; nothing deleted"
+  id=$(jq -r .id <<<"$version")
+  [[ " ${plan_ids[*]} " == *" ${id} "* ]] && continue
+  plan_ids+=("$id") plan_text+=("${tag} ($(jq -r .name <<<"$version"))") digests+=("$(jq -r .name <<<"$version")")
+done
+
+# Child manifests still referenced by another tagged image must survive.
+declare -A kept_by=()
+scanned=false
+for index in "${digests[@]}"; do
+  children=$(children_of "$index")
+  [[ -n "$children" ]] || continue
+  if [[ "$scanned" == false ]]; then
+    scanned=true
+    while IFS=$'\t' read -r other_digest other_tags; do
+      for d in $(children_of "$other_digest"); do kept_by[$d]="$other_tags"; done
+    done < <(jq -r --argjson d "$deleting" --arg re "$COSIGN_RE" '.[]
+      | select((.metadata.container.tags | length) > 0 and (.metadata.container.tags - $d | length) > 0)
+      | select(any(.metadata.container.tags[]; test($re)) | not)
+      | [.name, (.metadata.container.tags | join(","))] | @tsv' <<<"$versions")
+  fi
+  for child in $children; do
+    if [[ -n "${kept_by[$child]:-}" ]]; then
+      echo "::warning::keeping ${child}: also referenced by ${image}:${kept_by[$child]}"
+      continue
+    fi
+    id=$(jq -r --arg d "$child" 'map(select(.name == $d and (.metadata.container.tags | length) == 0)) | first | .id // empty' <<<"$versions")
+    [[ -n "$id" ]] || continue
+    plan_ids+=("$id") plan_text+=("  child ${child}") digests+=("$child")
+  done
+done
+
+# cosign stores signatures, attestations and SBOMs as tags sha256-<hex>.{sig,att,sbom}.
+for d in "${digests[@]}"; do
+  for kind in sig att sbom; do
+    ctag="sha256-${d#sha256:}.${kind}"
+    version=$(by_tag "$ctag")
+    [[ -n "$version" ]] || continue
+    if [[ "$(jq '.metadata.container.tags | length' <<<"$version")" != 1 ]]; then
+      echo "::warning::keeping ${ctag}: its version carries other tags"
+      continue
+    fi
+    plan_ids+=("$(jq -r .id <<<"$version")") plan_text+=("  cosign ${ctag}")
+  done
+done
+
+# --- 3. delete -----------------------------------------------------------------------------
+for i in "${!plan_ids[@]}"; do
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "Dry run: would delete ${image} version ${plan_ids[i]}: ${plan_text[i]}"
+  else
+    gh api --method DELETE "${api}/${plan_ids[i]}" >/dev/null
+    echo "Deleted ${image} version ${plan_ids[i]}: ${plan_text[i]}"
+  fi
+done

@@ -3,6 +3,16 @@
 # package, then merge them into index.yaml on the pages branch and push.
 set -euo pipefail
 
+[[ "$LINTING" == "on" || "$LINTING" == "off" ]] || { echo "::error::input linting must be on or off, got '$LINTING'"; exit 1; }
+# target_dir is a path inside the pages checkout: relative, and never climbing out of it.
+if [[ -z "$TARGET_DIR" || "$TARGET_DIR" == /* || "/${TARGET_DIR}/" == */../* ]]; then
+  echo "::error::input target_dir must be a relative path without '..', got '$TARGET_DIR'"
+  exit 1
+fi
+if [[ -z "$BRANCH" ]] || ! git check-ref-format --branch "$BRANCH" >/dev/null 2>&1; then
+  echo "::error::input branch '$BRANCH' is not a valid branch name"
+  exit 1
+fi
 command -v helm >/dev/null || { echo "::error::helm not found on PATH; install it first (e.g. stakater/actions setup-helm)"; exit 1; }
 [[ "$OWNER/$REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::invalid owner/repository '$OWNER/$REPOSITORY'"; exit 1; }
 

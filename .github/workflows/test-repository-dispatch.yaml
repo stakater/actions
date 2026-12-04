@@ -53,7 +53,34 @@ jobs:
           client-payload: |
             {"path":"ghcr.io/stakater/x","version":"v1.0.0","sbom_64":"eyJhIjoiYiJ9"}
 
-      - name: Invalid JSON is rejected
+      - name: Assert the request
+        run: |
+          set -euo pipefail
+          cat "$RUNNER_TEMP/gh-args"
+          test "$(cat "$RUNNER_TEMP/gh-args")" = "api --method POST repos/stakater/example/dispatches --input -"
+          jq -e '. == {"event_type":"update-docs-workflow","client_payload":{"path":"ghcr.io/stakater/x","version":"v1.0.0","sbom_64":"eyJhIjoiYiJ9"}}' "$RUNNER_TEMP/gh-stdin"
+
+      - name: Rejections name their reason and dispatch nothing
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/gh-args"
+          fails() { # reason, then CLIENT_PAYLOAD DRY_RUN
+            local out="$RUNNER_TEMP/out"
+            if GH_TOKEN=x REPOSITORY=stakater/example EVENT_TYPE=e CLIENT_PAYLOAD="$2" DRY_RUN="$3" \
+              ./repository-dispatch/repository-dispatch.sh > "$out" 2>&1; then
+              echo "expected failure: $1"; cat "$out"; exit 1
+            fi
+            grep -qF -- "$1" "$out" || { echo "missing reason: $1"; cat "$out"; exit 1; }
+            echo "ok: $1"
+          }
+          fails "client-payload is not a valid JSON object" '{"path": ' false
+          fails "client-payload is not a valid JSON object" '[1,2]' false
+          fails "input dry-run must be true or false, got 'True'" '{}' True
+          fails "input dry-run must be true or false, got 'yes'" '{}' yes
+          fails "input dry-run must be true or false, got ''" '{}' ""
+          test ! -s "$RUNNER_TEMP/gh-args"
+
+      - name: An invalid payload fails the action
         id: invalid
         continue-on-error: true
         uses: ./repository-dispatch
@@ -61,22 +88,9 @@ jobs:
           event-type: e
           client-payload: '{"path": '
 
-      - name: A non-object payload is rejected
-        id: array
-        continue-on-error: true
-        uses: ./repository-dispatch
-        with:
-          event-type: e
-          client-payload: '[1,2]'
-
-      - name: Assert
+      - name: Assert the action failed
         env:
           INVALID: ${{ steps.invalid.outcome }}
-          ARRAY: ${{ steps.array.outcome }}
         run: |
           set -euo pipefail
-          cat "$RUNNER_TEMP/gh-args"
-          test "$(cat "$RUNNER_TEMP/gh-args")" = "api --method POST repos/stakater/example/dispatches --input -"
-          jq -e '. == {"event_type":"update-docs-workflow","client_payload":{"path":"ghcr.io/stakater/x","version":"v1.0.0","sbom_64":"eyJhIjoiYiJ9"}}' "$RUNNER_TEMP/gh-stdin"
           test "$INVALID" = failure
-          test "$ARRAY" = failure

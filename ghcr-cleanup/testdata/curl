@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Test stub for curl: the GHCR token and manifest endpoints. Checks that credentials
+# arrive on stdin (-K -), never on the command line.
+set -euo pipefail
+d="$(dirname "$0")"
+config=$(cat)
+url="${*: -1}"
+[[ "$*" != *"${GH_TOKEN:?}"* ]] || { echo "curl stub: token on the command line" >&2; exit 1; }
+case "$url" in
+  "https://ghcr.io/token?scope=repository:acme/app:pull")
+    [[ "$config" == "user = \"x:${GH_TOKEN}\"" ]] || { echo "curl stub: missing basic auth" >&2; exit 1; }
+    echo '{"token":"registry-token"}' ;;
+  "https://ghcr.io/v2/acme/app/manifests/"*)
+    [[ "$config" == 'header = "Authorization: Bearer registry-token"' ]] || { echo "curl stub: missing bearer" >&2; exit 1; }
+    jq -c --arg d "${url##*/}" '.[$d] // {"mediaType": "application/vnd.oci.image.manifest.v1+json", "layers": []}' "$d/manifests.json" ;;
+  *) echo "curl stub: unexpected url $url" >&2; exit 1 ;;
+esac

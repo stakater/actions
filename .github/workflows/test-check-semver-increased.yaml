@@ -25,10 +25,13 @@ jobs:
           - { current: 1.0.0-alpha.beta, previous: 1.0.0-alpha.1, pre: "true", want: "true" }
           - { current: 1.0.0-alpha, previous: 1.0.0-alpha.1, pre: "true", want: "false" }
           - { current: 1.0.0+build.2, previous: 1.0.0+build.1, pre: "false", want: "false" }
-          # invalid input or a pre-release without allow-pre-release fails the step
-          - { current: 3.0.0-beta.1, previous: 2.0.0, pre: "false", want: "error" }
-          - { current: not-a-version, previous: 1.0.0, pre: "false", want: "error" }
-          - { current: 1.0.0, previous: 01.0.0, pre: "false", want: "error" }
+          # ASCII order: uppercase sorts before lowercase
+          - { current: 1.0.0-alpha, previous: 1.0.0-Beta, pre: "true", want: "true" }
+          # numbers beyond 64 bits compare by length, then digits
+          - { current: 9223372036854775808.0.0, previous: 9223372036854775807.0.0, pre: "false", want: "true" }
+          - { current: 18446744073709551616.0.0, previous: 99999999999999999999.0.0, pre: "false", want: "false" }
+          - { current: 1.0.0-99999999999999999999, previous: 1.0.0-9, pre: "true", want: "true" }
+          - { current: 1.0.0, previous: 1.0.0, pre: "bad", want: "error" }
     steps:
       - name: Check out this repository
         env:
@@ -59,3 +62,37 @@ jobs:
           set -euo pipefail
           echo "outcome=$OUTCOME got=$GOT want=$WANT"
           if [ "$WANT" = error ]; then test "$OUTCOME" = failure; else test "$OUTCOME" = success && test "$GOT" = "$WANT"; fi
+
+  errors:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Rejections name their reason
+        run: |
+          set -euo pipefail
+          fails() { # reason, then CURRENT PREVIOUS ALLOW_PRE
+            local out="$RUNNER_TEMP/out"
+            if CURRENT="$2" PREVIOUS="$3" ALLOW_PRE="$4" GITHUB_OUTPUT=/dev/null \
+              ./check-semver-increased/check-semver-increased.sh > "$out" 2>&1; then
+              echo "expected failure: $1"; cat "$out"; exit 1
+            fi
+            grep -qF -- "$1" "$out" || { echo "missing reason: $1"; cat "$out"; exit 1; }
+            echo "ok: $1"
+          }
+          fails "current-version '3.0.0-beta.1' is a pre-release; set allow-pre-release: true" 3.0.0-beta.1 2.0.0 false
+          fails "current-version 'not-a-version' is not a valid semantic version" not-a-version 1.0.0 false
+          fails "previous-version '01.0.0' is not a valid semantic version" 1.0.0 01.0.0 false
+          fails "input allow-pre-release must be true or false, got 'True'" 1.0.0 0.9.0 True
+          fails "input allow-pre-release must be true or false, got 'yes'" 1.0.0 0.9.0 yes
+          fails "input allow-pre-release must be true or false, got ''" 1.0.0 0.9.0 ""

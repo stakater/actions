@@ -1,0 +1,6 @@
+[
+  {"id": 106, "name": "sha256:2222222222222222222222222222222222222222222222222222222222222222", "metadata": {"container": {"tags": ["v1.1.0"]}}},
+  {"id": 107, "name": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "metadata": {"container": {"tags": []}}},
+  {"id": 201, "name": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd", "metadata": {"container": {"tags": ["v1.0.0-ubi"]}}},
+  {"id": 301, "name": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "metadata": {"container": {"tags": ["v2.0.0", "latest"]}}}
+]

@@ -22,7 +22,8 @@ Sends a `repository_dispatch` event with `gh api`. Replaces
 | `repository` | `github.repository` | Target `owner/name`. |
 | `event-type` | (required) | The `event_type`. |
 | `client-payload` | `{}` | Must be a JSON object; validated with `jq` and sent as `client_payload`. The request body is built with `jq`, never by string concatenation. |
-| `dry-run` | `false` | `true` prints the body instead of sending it. |
+| `dry-run` | `false` | Exactly `true` or `false`; `true` prints the body instead of sending it. |
 
-No outputs. Large payloads (e.g. a base64 SBOM) go through stdin, not the command line; GitHub still
-limits `client_payload` to 10 top-level properties and 64 KB.
+No outputs. `jq` reads the payload from stdin, not the command line, but the input still reaches the
+step as an environment variable, which Linux caps at 128 KiB. GitHub also limits `client_payload` to
+10 top-level properties.
