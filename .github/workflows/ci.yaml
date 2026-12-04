@@ -93,10 +93,12 @@ jobs:
           printf 'steps:\n  - uses: ./setup-x\n  - uses: "./y"\n' > "$t/good/a.yml"
           printf 'steps:\n  - uses: ./setup-x\n  - uses: actions/checkout@v5\n' > "$t/bad/a.yaml"
           hack/check-uses.sh "$t/good"
-          if hack/check-uses.sh "$t/bad"; then
+          # output to a file so the expected failure doesn't raise an ::error:: annotation
+          if hack/check-uses.sh "$t/bad" > "$t/out"; then
             echo "::error::guard accepted a third-party uses:"
             exit 1
           fi
+          grep -q 'bad/a.yaml:3:.*actions/checkout@v5' "$t/out"
 
       - name: Only-our-actions guard
         run: |
