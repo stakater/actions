@@ -6,7 +6,8 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 hook="$here/verify-hook.sh"
 t="$(mktemp -d)"
-trap 'rm -rf "$t"' EXIT
+h="$here/../.hooktest.$$"
+trap 'rm -rf "$t" "$h"' EXIT
 payload() { printf '{"tool_input":{"file_path":"%s"},"tool_response":{"file_path":"/elsewhere/x.md"}}' "$1"; }
 
 payload "$here/check-uses.sh" | VERIFY_CMD=true "$hook" 2> /dev/null
@@ -24,4 +25,11 @@ mkdir -p "$t/norepo" && touch "$t/norepo/y.sh"
 payload "$t/norepo/y.sh" | VERIFY_CMD="touch $t/ran2" "$hook" 2> /dev/null
 payload "/nonexistent/z.sh" | VERIFY_CMD="touch $t/ran2" "$hook" 2> /dev/null
 [ ! -e "$t/ran2" ] || { echo "FAIL: the hook ran verify for a file outside any repository" >&2; exit 1; }
-echo "ok: verify-hook.sh runs for this repo's checked files, skips docs and other repos, exits 2 on failure"
+mkdir -p "$h"
+printf '#!/usr/bin/env bash\necho hi\n' > "$h/gh"
+printf 'plain text\n' > "$h/notes"
+payload "$h/gh" | VERIFY_CMD="touch $t/ran3" "$hook" 2> /dev/null
+payload "$h/notes" | VERIFY_CMD="touch $t/ran4" "$hook" 2> /dev/null
+[ -e "$t/ran3" ] || { echo "FAIL: the hook skipped an extensionless shell script" >&2; exit 1; }
+[ ! -e "$t/ran4" ] || { echo "FAIL: the hook ran for a non-script file" >&2; exit 1; }
+echo "ok: verify-hook.sh runs for this repo's checked files, skips docs and other repos, covers extensionless scripts, exits 2 on failure"

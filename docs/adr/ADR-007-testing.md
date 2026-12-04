@@ -10,7 +10,7 @@ must show each check can fail, on both runner architectures we use.
 
 ## Decision
 - `make verify` is the definition of done and CI runs exactly it: actionlint, zizmor at
-  medium and above, shellcheck on every `*.sh` and on composite run blocks, the only-local-uses
+  medium and above, shellcheck on every shell script (`*.sh` or a shell shebang) and on composite run blocks, the only-local-uses
   guard, the strict-mode check, and `hack/*_test.sh`. Each `hack/` check is parsed from
   YAML, not grepped, and fails closed on a file it cannot parse. The Claude Code hook runs it after every edit.
 - Each action has `.github/workflows/test-<name>.yaml`, run on every PR that touches it,

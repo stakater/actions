@@ -12,7 +12,10 @@ file="$(ruby -rjson -e 'p = JSON.parse(STDIN.read) rescue {}; print((p["tool_inp
 
 case "$file" in
   */action.yml | */action.yaml | *.sh | */.github/workflows/* | */renovate.json | */Makefile | */UPSTREAM) ;;
-  *) exit 0 ;;
+  *)
+    # an extensionless shell script (e.g. a test fake named gh) is checked too
+    "$here/hack/shell-files.sh" --is-shell "$file" || exit 0
+    ;;
 esac
 
 dir="$(dirname "$file")"
