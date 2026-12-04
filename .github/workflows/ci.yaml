@@ -9,7 +9,7 @@ permissions: {}
 
 jobs:
   lint:
-    name: lint (actionlint, zizmor, shellcheck, uses guard)
+    name: verify
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -40,67 +40,14 @@ jobs:
       - name: Install pinned tools (sha256-verified)
         run: |
           set -euo pipefail
-          bin="$RUNNER_TEMP/bin"
-          mkdir -p "$bin"
-          cd "$RUNNER_TEMP"
-          fetch() { # url sha256 file
-            curl -sSfL --retry 3 -o "$3" "$1"
-            echo "$2  $3" | sha256sum -c -
-          }
-          fetch "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
-            "$ACTIONLINT_SHA256" actionlint.tar.gz
-          tar -xzf actionlint.tar.gz -C "$bin" actionlint
-          fetch "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz" \
-            "$ZIZMOR_SHA256" zizmor.tar.gz
-          tar -xzf zizmor.tar.gz -C "$bin" zizmor
-          fetch "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" \
-            "$SHELLCHECK_SHA256" shellcheck.tar.xz
-          tar -xJf shellcheck.tar.xz -C "$bin" --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
-          echo "$bin" >> "$GITHUB_PATH"
+          hack/install-tools.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
-      - name: Show tool versions
+      - name: actionlint must use the pinned shellcheck, not the runner's copy
         run: |
           set -euo pipefail
-          actionlint -version
-          zizmor --version
-          shellcheck --version
-          # actionlint must pick up the pinned shellcheck, not the runner's copy
           test "$(command -v shellcheck)" = "$RUNNER_TEMP/bin/shellcheck"
 
-      - name: actionlint (with shellcheck on workflow run blocks)
-        run: |
-          set -euo pipefail
-          actionlint -color
-
-      - name: zizmor (fail on medium and above)
-        run: |
-          set -euo pipefail
-          zizmor --offline --min-severity medium .
-
-      - name: shellcheck hack/*.sh and */action.yml run blocks
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          scripts=(hack/*.sh)
-          if [ ${#scripts[@]} -gt 0 ]; then shellcheck "${scripts[@]}"; fi
-          hack/shellcheck-actions.sh
-
-      - name: Only-our-actions guard self-test
-        run: |
-          set -euo pipefail
-          t="$RUNNER_TEMP/uses-test"
-          mkdir -p "$t/good" "$t/bad"
-          printf 'steps:\n  - uses: ./setup-x\n  - uses: "./y"\n' > "$t/good/a.yml"
-          printf 'steps:\n  - uses: ./setup-x\n  - uses: actions/checkout@v5\n' > "$t/bad/a.yaml"
-          hack/check-uses.sh "$t/good"
-          # output to a file so the expected failure doesn't raise an ::error:: annotation
-          if hack/check-uses.sh "$t/bad" > "$t/out"; then
-            echo "::error::guard accepted a third-party uses:"
-            exit 1
-          fi
-          grep -q 'bad/a.yaml:3:.*actions/checkout@v5' "$t/out"
-
-      - name: Only-our-actions guard
-        run: |
-          set -euo pipefail
-          hack/check-uses.sh
+      # The same command a contributor runs locally (ADR-007, CLAUDE.md).
+      - name: make verify
+        run: make verify

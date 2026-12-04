@@ -8,6 +8,12 @@ Why: a third-party action runs with the workflow's token and secrets, and a tag 
 release compromised at any time. Owning the code (and pinning every tool by version + sha256) makes
 every change to what runs in our CI a reviewed PR in this repo.
 
+## Read first
+
+`CLAUDE.md` (how this repo works), [`docs/vision.md`](docs/vision.md),
+[`docs/method.md`](docs/method.md), [`docs/roadmap.md`](docs/roadmap.md) and the
+decisions in [`docs/adr/`](docs/adr/). Run every check with `make verify`.
+
 ## Kinds of action
 
 | Kind | What it is | Example |
@@ -79,14 +85,17 @@ inputs:
 
 ## Adding an action
 
-1. Branch, create `<name>/action.yml` and `<name>/README.md` (and `UPSTREAM` if vendored, produced
+1. Get the story approved and the planning doc committed. Branch, create `<name>/action.yml` and `<name>/README.md` (and `UPSTREAM` if vendored, produced
    only by `hack/vendor.sh`).
 2. Add `.github/workflows/test-<name>.yaml`: `permissions: {}`, triggered on `pull_request` for
    `<name>/**` and its own path plus `workflow_dispatch`; assert real behaviour (installers: right
    version on `ubuntu-24.04` and `ubuntu-24.04-arm`, and a bad checksum fails).
-3. Run `actionlint`, `zizmor --min-severity medium .`, `hack/shellcheck-actions.sh` and
-   `hack/check-uses.sh` locally.
-4. Add a row to the index below. Open a PR; it needs an approving and a code-owner review.
+3. Run `make verify` (CI runs exactly this).
+4. Add a row to the index below and a line under `Unreleased` in `CHANGELOG.md`. Open a PR
+   citing the story; it needs an approving and a code-owner review.
+
+Adding an action is a story (`docs/roadmap.md`, approved first, planning doc from
+`docs/planning/TEMPLATE.md`); the `/add-action` skill walks through it.
 
 ## Actions
 

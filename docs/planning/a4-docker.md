@@ -1,0 +1,39 @@
+# A.4 — container builds
+
+> **Written after the implementation** (method deviation, see `docs/method.md`). It records what was built and why, so a cold session can maintain it.
+
+Story: `docs/roadmap.md` A.4 (👍 Approved 2026-12-04). PR #4.
+
+## Why (one paragraph)
+The docker/* actions are large JavaScript wrappers around the docker CLI and pull
+unpinned helper images; the CLI is on every runner.
+
+## Governing constraints
+ADR-004 (images by digest), ADR-005 (no `cache-from`/`cache-to`), invariant 6 (secrets).
+
+## Prior art
+docker buildx `--metadata-file` (upstream build-push-action reads the same file).
+
+## Design
+`docker-login` (stdin password, masked; no logout step in a composite);
+`setup-qemu` (tonistiigi/binfmt pinned by digest); `setup-buildx` (docker-container
+driver, moby/buildkit pinned by digest, `driver-opts`, `buildkitd-flags`);
+`docker-build-push` (inputs callers use, each list item one array element — no word
+splitting; secrets to 0600 temp files; outputs digest, imageid, metadata).
+
+## Checks (red first)
+amd64 + arm64: foreign-arch containers run under QEMU; builder runs the pinned BuildKit;
+multi-arch push to a local `registry:2` (by digest) with the digest output matching
+`imagetools inspect`; a build-arg containing `$(touch /tmp/pwned)` arrives unchanged and
+runs nothing; wrong and empty passwords fail.
+
+## Human steps and outward-facing actions
+None.
+
+## Out of scope
+Dropped inputs are listed in each README (cache, provenance/sbom, ecr, …). Callers must
+drop `cache-to: type=inline` and the BuildKit v0.10.6 pin when migrating. ⚠️ Not tested
+against Docker Hub or GHCR.
+
+## Done means
+Roadmap A.4 Done line; eight test jobs green.
