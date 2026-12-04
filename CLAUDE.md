@@ -116,7 +116,7 @@ The ADR wins if this list and an ADR disagree.
 
 | Level | What | Where |
 |---|---|---|
-| Static | actionlint (with shellcheck on workflow run blocks), zizmor at medium+, shellcheck on every `*.sh` and on every composite run block, the only-local-`uses:` guard, the strict-mode check | `make verify`, CI job `verify` |
+| Static | actionlint (with shellcheck on workflow run blocks), zizmor at medium+, shellcheck on every shell script (`*.sh`, or any file with a bash/sh shebang) and on every composite run block, the only-local-`uses:` guard, the strict-mode check | `make verify`, CI job `verify` |
 | Unit | each `hack/` script is shown to accept good input and reject bad input | `hack/*_test.sh`, run by `make test` |
 | Action | each action runs for real on `ubuntu-24.04` and `ubuntu-24.04-arm`: the right version installed, outputs set, and the negative cases (bogus version, wrong checksum, bad input) fail for the stated reason | `.github/workflows/test-<name>.yaml`, on every PR touching the action |
 
