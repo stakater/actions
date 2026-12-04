@@ -1,0 +1,25 @@
+name: setup-helm-unittest
+description: Install a pinned, sha256-verified helm-unittest plugin into the helm already on PATH. Then run `helm unittest <charts>`.
+author: Stakater
+inputs:
+  version:
+    description: helm-unittest version, e.g. v1.3.0 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=helm-unittest/helm-unittest
+    default: v1.3.0
+outputs:
+  version:
+    description: The installed helm-unittest version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: The plugin directory it was installed into.
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"

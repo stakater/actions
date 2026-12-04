@@ -1,0 +1,31 @@
+name: setup-trivy
+description: >-
+  Install a pinned trivy and put it on PATH. The tarball is checked against a pinned sha256, and the
+  release's checksums file is checked with cosign against trivy's GitHub Actions release identity.
+  Callers then run `trivy` themselves.
+author: Stakater
+inputs:
+  version:
+    description: trivy version, e.g. v0.76.2 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=aquasecurity/trivy
+    default: v0.76.2
+outputs:
+  version:
+    description: The installed trivy version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the trivy binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        # cosign that verifies the upstream signature; same version as setup-cosign's default
+        # renovate: datasource=github-releases depName=sigstore/cosign
+        COSIGN_VERSION: v3.1.6
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"

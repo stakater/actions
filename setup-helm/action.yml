@@ -1,0 +1,25 @@
+name: setup-helm
+description: Install a pinned, sha256-verified helm (v3 or v4) from get.helm.sh and put it on PATH.
+author: Stakater
+inputs:
+  version:
+    description: helm version, e.g. v4.3.2 or v3.20.2 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=helm/helm
+    default: v4.3.2
+outputs:
+  version:
+    description: The installed helm version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the helm binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"

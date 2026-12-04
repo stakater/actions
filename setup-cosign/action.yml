@@ -1,0 +1,25 @@
+name: setup-cosign
+description: Install a pinned, sha256-verified cosign binary and put it on PATH.
+author: Stakater
+inputs:
+  version:
+    description: cosign version, e.g. v3.1.6 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=sigstore/cosign
+    default: v3.1.6
+outputs:
+  version:
+    description: The installed cosign version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the cosign binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"

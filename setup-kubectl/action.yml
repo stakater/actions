@@ -1,0 +1,28 @@
+name: setup-kubectl
+description: Install a pinned kubectl, verified by sha256 and by its cosign signature, and put it on PATH.
+author: Stakater
+inputs:
+  version:
+    description: kubectl version, e.g. v1.37.3 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=kubernetes/kubernetes
+    default: v1.37.3
+outputs:
+  version:
+    description: The installed kubectl version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the kubectl binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        # cosign that verifies the upstream signature; same version as setup-cosign's default
+        # renovate: datasource=github-releases depName=sigstore/cosign
+        COSIGN_VERSION: v3.1.6
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"
