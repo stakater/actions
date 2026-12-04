@@ -1,0 +1,47 @@
+name: setup-kubectl
+description: Install a pinned, sha256-verified kubectl binary and put it on PATH.
+author: Stakater
+inputs:
+  version:
+    description: kubectl version, e.g. v1.37.3 (leading v optional). Must be in the checksum table below.
+    # renovate: datasource=github-releases depName=kubernetes/kubernetes
+    default: v1.37.3
+outputs:
+  version:
+    description: The installed kubectl version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the kubectl binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: | # zizmor: ignore[github-env] -- only appends $RUNNER_TEMP/<tool>-<version>/bin; version must be in the table
+        set -euo pipefail
+        v="v${VERSION#v}"
+        case "$RUNNER_OS/$RUNNER_ARCH" in
+          Linux/X64) arch=amd64 ;;
+          Linux/ARM64) arch=arm64 ;;
+          *) echo "::error::setup-kubectl supports linux/amd64 and linux/arm64 only, not $RUNNER_OS/$RUNNER_ARCH"; exit 1 ;;
+        esac
+        # sha256 from dl.k8s.io/release/<v>/bin/linux/<arch>/kubectl.sha256
+        case "$v/$arch" in
+          v1.37.3/amd64) sha=9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c ;;
+          v1.37.3/arm64) sha=da160b41491cc5c5e575d78bb665810fb900f70fad666d834094b24ec56d304f ;;
+          v1.30.0/amd64) sha=7c3807c0f5c1b30110a2ff1e55da1d112a6d0096201f1beb81b269f582b5d1c5 ;;
+          v1.30.0/arm64) sha=669af0cf520757298ea60a8b6eb6b719ba443a9c7d35f36d3fb2fd7513e8c7d2 ;;
+          *) echo "::error::no checksum for kubectl $v linux/$arch; add its checksum to setup-kubectl/action.yml"; exit 1 ;;
+        esac
+        tmp="$(mktemp -d)"
+        curl -sSfL --retry 3 -o "$tmp/kubectl" "https://dl.k8s.io/release/$v/bin/linux/$arch/kubectl"
+        echo "$sha  $tmp/kubectl" | sha256sum -c -
+        dir="$RUNNER_TEMP/kubectl-$v/bin"
+        mkdir -p "$dir"
+        install -m 0755 "$tmp/kubectl" "$dir/kubectl"
+        rm -rf "$tmp"
+        echo "$dir" >> "$GITHUB_PATH"
+        { echo "version=$v"; echo "path=$dir"; } >> "$GITHUB_OUTPUT"
