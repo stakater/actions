@@ -1,0 +1,45 @@
+name: setup-yq
+description: Install a pinned, sha256-verified yq binary and put it on PATH.
+author: Stakater
+inputs:
+  version:
+    description: yq version, e.g. v4.54.3 (leading v optional). Must be in the checksum table below.
+    # renovate: datasource=github-releases depName=mikefarah/yq
+    default: v4.54.3
+outputs:
+  version:
+    description: The installed yq version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the yq binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: | # zizmor: ignore[github-env] -- only appends $RUNNER_TEMP/<tool>-<version>/bin; version must be in the table
+        set -euo pipefail
+        v="v${VERSION#v}"
+        case "$RUNNER_OS/$RUNNER_ARCH" in
+          Linux/X64) arch=amd64 ;;
+          Linux/ARM64) arch=arm64 ;;
+          *) echo "::error::setup-yq supports linux/amd64 and linux/arm64 only, not $RUNNER_OS/$RUNNER_ARCH"; exit 1 ;;
+        esac
+        # sha256 = the SHA-256 column of the release's checksums file (column index from checksums_hashes_order; see README)
+        case "$v/$arch" in
+          v4.54.3/amd64) sha=129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973 ;;
+          v4.54.3/arm64) sha=89f69310b61b68d1245065a1241d1fc843f7a36cd6103ffd77ad987613bd1b67 ;;
+          *) echo "::error::no checksum for yq $v linux/$arch; add its checksum to setup-yq/action.yml"; exit 1 ;;
+        esac
+        tmp="$(mktemp -d)"
+        curl -sSfL --retry 3 -o "$tmp/yq" "https://github.com/mikefarah/yq/releases/download/$v/yq_linux_$arch"
+        echo "$sha  $tmp/yq" | sha256sum -c -
+        dir="$RUNNER_TEMP/yq-$v/bin"
+        mkdir -p "$dir"
+        install -m 0755 "$tmp/yq" "$dir/yq"
+        rm -rf "$tmp"
+        echo "$dir" >> "$GITHUB_PATH"
+        { echo "version=$v"; echo "path=$dir"; } >> "$GITHUB_OUTPUT"
