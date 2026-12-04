@@ -1,15 +1,11 @@
 name: test-vendored
 
+# No paths filter and a weekly run: "dist is exactly upstream" must hold on every PR and must notice
+# an upstream tag that moved, whatever files a PR touches. The other jobs are cheap.
 on:
   pull_request:
-    paths:
-      - 'checkout/**'
-      - 'upload-artifact/**'
-      - 'download-artifact/**'
-      - 'github-script/**'
-      - 'hack/vendor.sh'
-      - 'hack/vendor_test.sh'
-      - '.github/workflows/test-vendored.yaml'
+  schedule:
+    - cron: '17 5 * * 1'
   workflow_dispatch:
 
 permissions: {}
@@ -35,10 +31,10 @@ jobs:
         run: |
           set -euo pipefail
           shellcheck hack/vendor.sh hack/vendor_test.sh
-      - name: Unit test against local upstreams
+      - name: Unit test against local upstreams and a fake gh
         run: |
           set -euo pipefail
-          hack/vendor_test.sh
+          bash hack/vendor_test.sh
 
   dist-matches-upstream:
     name: dist is exactly upstream
@@ -56,21 +52,42 @@ jobs:
           git remote add origin "https://github.com/${REPO}.git"
           git fetch -q --depth 1 origin "$SHA"
           git checkout -q FETCH_HEAD
-      - name: Re-vendor every UPSTREAM and diff
+      - name: Every node action has an UPSTREAM
         run: |
           set -euo pipefail
+          # A top-level action that runs on node is vendored by definition; ours are composite.
+          ruby -ryaml -e '
+            bad = Dir["*/action.y{,a}ml"].select do |f|
+              (YAML.safe_load(File.read(f)) || {}).dig("runs", "using").to_s =~ /\Anode/ &&
+                !File.file?(File.join(File.dirname(f), "UPSTREAM"))
+            end
+            abort "node actions without UPSTREAM (vendor them with hack/vendor.sh): #{bad.join(", ")}" unless bad.empty?
+          '
+      - name: Re-vendor every UPSTREAM and compare with the committed tree
+        run: |
+          set -euo pipefail
+          # --allow-young: this job checks bytes, not age; the age gate ran when the PR vendored it.
+          # A tag that moved upstream still fails here (vendor.sh needs --retag for that).
           for f in */UPSTREAM; do
             d="$(dirname "$f")"
             repo="$(sed -n 's/^repo: //p' "$f")"
             tag="$(sed -n 's/^tag: //p' "$f")"
-            hack/vendor.sh "$repo" "$tag" "$d"
+            hack/vendor.sh --allow-young "$repo" "$tag" "$d"
           done
-          git add -A
-          git status --short
-          git diff --cached --exit-code
+          # --ignored: a .gitignore entry must not hide an extra or missing vendored file.
+          changes="$(git status --porcelain --ignored)"
+          if [ -n "$changes" ]; then
+            echo "::error::vendored files differ from upstream:"
+            echo "$changes"
+            exit 1
+          fi
 
   checkout:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
     steps:
@@ -84,12 +101,12 @@ jobs:
           git remote add origin "https://github.com/${REPO}.git"
           git fetch -q --depth 1 origin "$SHA"
           git checkout -q FETCH_HEAD
-      - name: Run ./checkout into a subdirectory
+      - name: Run ./checkout into a subdirectory without persisted credentials
         uses: ./checkout # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
         with:
           path: sub
           persist-credentials: false
-      - name: Assert checked-out files and commit
+      - name: Assert files, commit, and no stored token
         env:
           SHA: ${{ github.sha }}
         run: |
@@ -97,17 +114,49 @@ jobs:
           test -f sub/checkout/action.yml
           test -f sub/hack/vendor.sh
           test "$(git -C sub rev-parse HEAD)" = "$SHA"
-          # persist-credentials: false must leave no token in the git config
-          if git -C sub config --get-regexp 'http\..*extraheader'; then exit 1; fi
+          if git -C sub config --name-only --get-regexp '^includeif\.'; then exit 1; fi
+          if git -C sub config --name-only --get-regexp 'extraheader'; then exit 1; fi
+          if compgen -G "$RUNNER_TEMP/git-credentials-*" >/dev/null; then exit 1; fi
+      # Proves the assertion above can fail: v6 stores the token in $RUNNER_TEMP/git-credentials-*.config,
+      # referenced from the repo's .git/config through includeIf.gitdir.
+      - name: Run ./checkout with persisted credentials
+        uses: ./checkout # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          path: persisted
+          persist-credentials: true
+      - name: Assert the token is stored where v6 puts it
+        run: |
+          set -euo pipefail
+          inc="$(git -C persisted config --get-regexp '^includeif\.gitdir:.*\.path$' | head -n1 | cut -d' ' -f2)"
+          test -n "$inc"
+          case "$inc" in "$RUNNER_TEMP"/git-credentials-*.config) ;; *) echo "unexpected include: $inc"; exit 1 ;; esac
+          test -f "$inc"
+          test "$(git -C persisted config --name-only --get-regexp 'extraheader' | wc -l)" -ge 1
+      - name: Negative - a ref that does not exist
+        id: badref
+        continue-on-error: true
+        uses: ./checkout # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          path: bad
+          ref: refs/heads/does-not-exist-${{ github.run_id }}
+          persist-credentials: false
+      - name: Assert the bad ref failed
+        env:
+          OUTCOME: ${{ steps.badref.outcome }}
+        run: |
+          set -euo pipefail
+          test "$OUTCOME" = failure
 
   # Artifacts become listable to other jobs once finalized, so the round trip spans two jobs
-  # (same-job download is not supported by the artifact backend).
+  # (same-job download gives "Artifact not found").
   artifact-upload:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
-    outputs:
-      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - name: Check out this repository
         env:
@@ -123,15 +172,16 @@ jobs:
         env:
           RUN_ID: ${{ github.run_id }}
           ATTEMPT: ${{ github.run_attempt }}
+          OS: ${{ matrix.os }}
         run: |
           set -euo pipefail
           mkdir -p payload
-          echo "hello from ${RUN_ID}-${ATTEMPT}" > payload/hello.txt
+          echo "hello from ${RUN_ID}-${ATTEMPT}-${OS}" > payload/hello.txt
       - name: Upload
         id: upload
         uses: ./upload-artifact # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
         with:
-          name: vendored-round-trip-${{ github.run_attempt }}
+          name: vendored-round-trip-${{ github.run_attempt }}-${{ matrix.os }}
           path: payload/hello.txt
           retention-days: 1
           if-no-files-found: error
@@ -143,10 +193,28 @@ jobs:
           set -euo pipefail
           test -n "$ARTIFACT_ID"
           test -n "$DIGEST"
+      - name: Negative - no files match
+        id: nofiles
+        continue-on-error: true
+        uses: ./upload-artifact # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          name: vendored-empty-${{ github.run_attempt }}-${{ matrix.os }}
+          path: does-not-exist/
+          if-no-files-found: error
+      - name: Assert the empty upload failed
+        env:
+          OUTCOME: ${{ steps.nofiles.outcome }}
+        run: |
+          set -euo pipefail
+          test "$OUTCOME" = failure
 
   artifact-download:
     needs: artifact-upload
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
     steps:
@@ -164,20 +232,38 @@ jobs:
         id: download
         uses: ./download-artifact # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
         with:
-          name: vendored-round-trip-${{ github.run_attempt }}
+          name: vendored-round-trip-${{ github.run_attempt }}-${{ matrix.os }}
           path: got
       - name: Assert round trip
         env:
           RUN_ID: ${{ github.run_id }}
           ATTEMPT: ${{ github.run_attempt }}
+          OS: ${{ matrix.os }}
           DOWNLOAD_PATH: ${{ steps.download.outputs.download-path }}
         run: |
           set -euo pipefail
           test -n "$DOWNLOAD_PATH"
-          test "$(cat got/hello.txt)" = "hello from ${RUN_ID}-${ATTEMPT}"
+          test "$(cat got/hello.txt)" = "hello from ${RUN_ID}-${ATTEMPT}-${OS}"
+      - name: Negative - artifact that does not exist
+        id: missing
+        continue-on-error: true
+        uses: ./download-artifact # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          name: does-not-exist-${{ github.run_id }}
+          path: missing
+      - name: Assert the missing download failed
+        env:
+          OUTCOME: ${{ steps.missing.outcome }}
+        run: |
+          set -euo pipefail
+          test "$OUTCOME" = failure
 
   github-script:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
     permissions:
       contents: read
     steps:
@@ -206,3 +292,16 @@ jobs:
         run: |
           set -euo pipefail
           test "$RESULT" = "${REPO}:${REPO}"
+      - name: Negative - a script that throws
+        id: throws
+        continue-on-error: true
+        uses: ./github-script # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          script: |
+            throw new Error('expected failure')
+      - name: Assert the throwing script failed
+        env:
+          OUTCOME: ${{ steps.throws.outcome }}
+        run: |
+          set -euo pipefail
+          test "$OUTCOME" = failure
