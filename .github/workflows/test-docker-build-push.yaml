@@ -210,6 +210,8 @@ jobs:
           target: base
           load: true
           tags: fixture:spaces
+          # Secret contents are not part of BuildKit's cache key; a new build-arg forces the RUN to rerun.
+          build-args: GREETING=cache-buster
           build-contexts: extra=docker-build-push/testdata/extra
           secrets: "token=  padded value  "
 

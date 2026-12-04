@@ -83,7 +83,7 @@ jobs:
             fi
             echo "ok: rejected with: $want"
           }
-          want="BuildKit image must be pinned by digest"
+          want="BuildKit image must be pinned by digest (<image>@sha256:<64 hex>)"
           # The tag-only images stakater/.github passes today.
           expect_fail "$want, got 'moby/buildkit:v0.10.6'" IMAGE=moby/buildkit:v0.10.6
           expect_fail "$want, got 'moby/buildkit:v0.9.3'" DRIVER_OPTS=image=moby/buildkit:v0.9.3
