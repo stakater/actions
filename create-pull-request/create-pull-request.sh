@@ -9,12 +9,19 @@ for pair in "signoff=$SIGNOFF" "dry-run=$DRY_RUN"; do
   [[ "${pair#*=}" == "true" || "${pair#*=}" == "false" ]] || die "input ${pair%%=*} must be true or false, got '${pair#*=}'"
 done
 
-# The guards below check GH_REPO, so the push must go to GH_REPO too. The raw configured URL is
-# read (not `get-url`, which applies insteadOf rewrites).
-origin_url=$(git config --get remote.origin.url || true)
-origin_lc="${origin_url,,}" repo_lc="${GH_REPO,,}"
-[[ "$origin_lc" == "https://github.com/${repo_lc}" || "$origin_lc" == "https://github.com/${repo_lc}.git" ]] ||
-  die "origin is '${origin_url}', not https://github.com/${GH_REPO}; refusing to push elsewhere"
+# The guards below check GH_REPO, so origin must be GH_REPO for both the read (ls-remote) and the
+# push. `get-url --all` / `--push --all` apply insteadOf, pushInsteadOf and pushurl, i.e. they
+# give the URLs git will really use. Credentials are stripped before a URL is printed.
+redact() { sed -E 's#://[^/@]*@#://#'; }
+check_urls() { # what, urls
+  local n
+  n=$(grep -c . <<<"$2" || true)
+  (( n == 1 )) || die "origin has ${n} ${1} URLs ($(redact <<<"$2" | paste -sd' ' -)); want exactly https://github.com/${GH_REPO}"
+  [[ "${2,,}" == "https://github.com/${GH_REPO,,}" || "${2,,}" == "https://github.com/${GH_REPO,,}.git" ]] ||
+    die "origin ${1} URL is '$(redact <<<"$2")', not https://github.com/${GH_REPO}; refusing to push elsewhere"
+}
+check_urls fetch "$(git remote get-url --all origin 2>/dev/null || true)"
+check_urls push "$(git remote get-url --push --all origin 2>/dev/null || true)"
 
 head="$BRANCH"
 case "$BRANCH_SUFFIX" in

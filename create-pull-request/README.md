@@ -49,8 +49,10 @@ steps:
 > needs `add-paths` today, so it is not implemented.
 
 **Safety checks, before anything is committed or pushed.** The action refuses (fails, naming the reason)
-when `origin` is not `https://github.com/<github.repository>[.git]` (the checks below are made against that
-repository, so the push must go there too), when the head branch is the base branch, is the repository's default branch, is protected, or when
+when `origin`'s effective fetch or push URL (after `insteadOf`, `pushInsteadOf` and `pushurl`, as
+`git remote get-url [--push] --all` reports them) is not exactly one `https://github.com/<github.repository>[.git]`
+(the checks below are made against that repository, so the push must go there too; credentials in a URL
+are stripped before it is printed), when the head branch is the base branch, is the repository's default branch, is protected, or when
 its protection cannot be verified (any API error other than "branch not found"). The branch is pushed
 with `--force-with-lease` against the commit `ls-remote` just reported, so a concurrent push is never
 overwritten.

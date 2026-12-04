@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Test fake for git. Passes every call to the real git, except that `push` and `ls-remote`
+# to the remote named "origin" go to the local bare repository $FAKE_ORIGIN (and are logged
+# to $GIT_LOG). The fixture's origin stays https://github.com/<repo>.git with no rewrites, so
+# the action's URL checks see exactly what they would see on a real run.
+# shellcheck shell=bash
+set -euo pipefail
+real=/usr/bin/git
+if [[ "${1:-}" == push || "${1:-}" == ls-remote ]]; then
+  printf '%s\n' "$*" >> "${GIT_LOG:?}"
+  args=()
+  for a in "$@"; do
+    if [[ "$a" == origin ]]; then args+=("${FAKE_ORIGIN:?}"); else args+=("$a"); fi
+  done
+  exec "$real" "${args[@]}"
+fi
+exec "$real" "$@"

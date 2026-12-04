@@ -48,8 +48,10 @@ Note that its repository owner is `stakater-ab` while the image lives under `ghc
    - a tag whose image is itself a platform manifest of a kept index is refused (nothing deleted);
    - cosign artifacts of every digest above: versions tagged `sha256-<hex>.sig`, `.att`, `.sbom`, only
      when that is the version's only tag (otherwise kept, with a warning).
-3. **Delete** the plan in that order (index first), each version once even when two deleted indexes
-   share a child or artifact, or print it in dry-run. No reads are interleaved with deletions.
+3. **Delete** the plan leaves first (cosign artifacts, then children, then the tagged versions), each
+   version once even when two deleted indexes share a child or artifact, or print it in dry-run. No
+   reads are interleaved with deletions. If a DELETE fails, the run stops and lists what was not
+   deleted; because leaves go first nothing is orphaned, and re-running the same input finishes the job.
 
 ## Not supported (no caller uses them)
 

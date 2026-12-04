@@ -5,7 +5,7 @@
 #   2. read the package and every manifest needed, then plan: the tagged version, its untagged
 #      child manifests that no kept tagged image references, and cosign .sig/.att/.sbom versions
 #      of those digests. Any failed read aborts here;
-#   3. delete the plan (or print it in dry-run).
+#   3. delete the plan, leaves first (or print it in dry-run).
 set -euo pipefail
 shopt -s inherit_errexit
 export LC_ALL=C
@@ -116,12 +116,14 @@ for d in "${digests[@]}"; do
   [[ -z "${kept_by[$d]:-}" ]] || die "${image}@${d} is a platform manifest of ${image}:${kept_by[$d]}, which is kept; nothing deleted"
 done
 
+declare -A warned=()
 top=("${digests[@]}")
 for index in "${top[@]}"; do
   children=$(must_children_of "$index")
   for child in $children; do
     if [[ -n "${kept_by[$child]:-}" ]]; then
-      echo "::warning::keeping ${child}: also referenced by ${image}:${kept_by[$child]}"
+      [[ -n "${warned[$child]:-}" ]] || echo "::warning::keeping ${child}: also referenced by ${image}:${kept_by[$child]}"
+      warned[$child]=1
       continue
     fi
     id=$(jq -r --arg d "$child" 'map(select(.name == $d and (.metadata.container.tags | length) == 0)) | first | .id // empty' <<<"$versions")
@@ -145,11 +147,16 @@ for d in "${digests[@]}"; do
 done
 
 # --- 3. delete -----------------------------------------------------------------------------
-for i in "${!plan_ids[@]}"; do
+# Leaves first (cosign artifacts, then children, then tagged indexes): if a DELETE fails midway,
+# nothing left behind is orphaned and a re-run of the same input finishes the job.
+for ((i = ${#plan_ids[@]} - 1; i >= 0; i--)); do
   if [[ "$DRY_RUN" == "true" ]]; then
     echo "Dry run: would delete ${image} version ${plan_ids[i]}: ${plan_text[i]}"
-  else
-    gh api --method DELETE "${api}/${plan_ids[i]}" >/dev/null
+  elif gh api --method DELETE "${api}/${plan_ids[i]}" >/dev/null; then
     echo "Deleted ${image} version ${plan_ids[i]}: ${plan_text[i]}"
+  else
+    echo "::error::deleting ${image} version ${plan_ids[i]} failed; not deleted (re-run to finish):" >&2
+    for ((j = i; j >= 0; j--)); do echo "  ${plan_ids[j]}: ${plan_text[j]}" >&2; done
+    exit 1
   fi
 done

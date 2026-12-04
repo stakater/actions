@@ -28,8 +28,8 @@ I1=1111111111111111111111111111111111111111111111111111111111111111
 
 # Multi-arch v1.0.0: index 101 + child 102 + its cosign .sig 104. Child 103 is shared with
 # v1.1.0 and kept; 105 (.att of 102) carries another tag and is kept. Fixtures span 2 pages.
-ok "full reference, multi-arch" "101 102 104 " "" "" false "ghcr.io/acme/app:v1.0.0"
-grep -q "keeping sha256:bbbb.*also referenced by ghcr.io/acme/app:v1.1.0" "$out"
+ok "full reference, multi-arch, leaves first" "104 102 101 " "" "" false "ghcr.io/acme/app:v1.0.0"
+test "$(grep -c "keeping sha256:bbbb.*also referenced by ghcr.io/acme/app:v1.1.0" "$out")" = 1
 grep -q "keeping sha256-aaaa.*\.att: its version carries other tags" "$out"
 ok "dry run deletes nothing" "" acme app true "v1.0.0"
 grep -q "Dry run: would delete ghcr.io/acme/app version 104:   cosign sha256-${I1}.sig" "$out"
@@ -39,7 +39,16 @@ ok "all tags of a version together" "301 " acme app false "v2.0.0,latest"
 ok "matching owner/package inputs with references" "201 " ACME app false "ghcr.io/acme/app:v1.0.0-ubi"
 
 # Two deleted indexes sharing child 103: each id is planned, and deleted, once.
-ok "two deleted indexes share a child" "101 106 102 103 107 104 " acme app false "v1.0.0,v1.1.0"
+ok "two deleted indexes share a child" "104 107 103 102 106 101 " acme app false "v1.0.0,v1.1.0"
+# A failed DELETE stops the run and lists what is left (leaves went first, nothing orphaned).
+: > "$DELETED_LOG"
+if GH_FAIL_DELETE=102 OWNER=acme PACKAGE=app DRY_RUN=false DELETE_TAGS=v1.0.0 "${here}/../ghcr-cleanup.sh" > "$out" 2>&1; then
+  echo "FAIL failed delete: succeeded"; cat "$out"; exit 1
+fi
+[[ "$(deleted)" == "104 " ]] || { echo "FAIL failed delete: deleted '$(deleted)'"; cat "$out"; exit 1; }
+grep -q "deleting ghcr.io/acme/app version 102 failed; not deleted (re-run to finish)" "$out"
+grep -qxE "  102:   child sha256:a{64}" "$out" && grep -qxE "  101: v1\.0\.0 \(sha256:1{64}\)" "$out"
+echo "ok   failed delete lists the remaining plan"
 # A failed manifest read of a kept index aborts before any deletion.
 CURL_FAIL_DIGEST="sha256:2222222222222222222222222222222222222222222222222222222222222222" \
   fails "failed manifest read of a kept index" "could not read the manifest of ghcr.io/acme/app@sha256:2222" acme app false "v1.0.0"
