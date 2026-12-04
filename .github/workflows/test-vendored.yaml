@@ -1,0 +1,179 @@
+name: test-vendored
+
+on:
+  pull_request:
+    paths:
+      - 'checkout/**'
+      - 'upload-artifact/**'
+      - 'download-artifact/**'
+      - 'github-script/**'
+      - 'hack/vendor.sh'
+      - 'hack/vendor_test.sh'
+      - '.github/workflows/test-vendored.yaml'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  vendor-script:
+    name: hack/vendor.sh self-test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: shellcheck
+        run: |
+          set -euo pipefail
+          shellcheck hack/vendor.sh hack/vendor_test.sh
+      - name: Unit test against local upstreams
+        run: |
+          set -euo pipefail
+          hack/vendor_test.sh
+
+  dist-matches-upstream:
+    name: dist is exactly upstream
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Re-vendor every UPSTREAM and diff
+        run: |
+          set -euo pipefail
+          for f in */UPSTREAM; do
+            d="$(dirname "$f")"
+            repo="$(sed -n 's/^repo: //p' "$f")"
+            tag="$(sed -n 's/^tag: //p' "$f")"
+            hack/vendor.sh "$repo" "$tag" "$d"
+          done
+          git add -A
+          git status --short
+          git diff --cached --exit-code
+
+  checkout:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Run ./checkout into a subdirectory
+        uses: ./checkout # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          path: sub
+          persist-credentials: false
+      - name: Assert checked-out files and commit
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test -f sub/checkout/action.yml
+          test -f sub/hack/vendor.sh
+          test "$(git -C sub rev-parse HEAD)" = "$SHA"
+          # persist-credentials: false must leave no token in the git config
+          if git -C sub config --get-regexp 'http\..*extraheader'; then exit 1; fi
+
+  artifact-round-trip:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Write payload
+        env:
+          RUN_ID: ${{ github.run_id }}
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          mkdir -p payload
+          echo "hello from ${RUN_ID}-${ATTEMPT}" > payload/hello.txt
+      - name: Upload
+        id: upload
+        uses: ./upload-artifact # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          name: vendored-round-trip-${{ github.run_attempt }}
+          path: payload/hello.txt
+          retention-days: 1
+          if-no-files-found: error
+      - name: Download
+        id: download
+        uses: ./download-artifact # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          name: vendored-round-trip-${{ github.run_attempt }}
+          path: got
+      - name: Assert round trip
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          DOWNLOAD_PATH: ${{ steps.download.outputs.download-path }}
+        run: |
+          set -euo pipefail
+          test -n "$ARTIFACT_ID"
+          test -n "$DOWNLOAD_PATH"
+          cmp payload/hello.txt got/hello.txt
+
+  github-script:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: Run ./github-script
+        id: script
+        uses: ./github-script # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          result-encoding: string
+          script: |
+            const { data } = await github.rest.repos.get(context.repo)
+            return `${context.repo.owner}/${context.repo.repo}:${data.full_name}`
+      - name: Assert result
+        env:
+          RESULT: ${{ steps.script.outputs.result }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          test "$RESULT" = "${REPO}:${REPO}"

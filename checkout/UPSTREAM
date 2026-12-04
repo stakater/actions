@@ -1,0 +1,4 @@
+repo: actions/checkout
+tag: v6.1.0
+commit: d23441a48e516b6c34aea4fa41551a30e30af803
+vendored: 2026-12-04
