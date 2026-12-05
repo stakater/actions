@@ -75,6 +75,31 @@ binary runs in our CI.*
 - **Done:** each installs on amd64 and arm64, reports the right version, and fails on
   an unknown version and on a wrong checksum.
 
+## Phase 2 — one standard pipeline per kind (ADR-008, ADR-009)
+
+Direction set by the owner on 2026-12-05: standardize first, then migrate every repository
+to the standard, and enforce it with no bypass. Evidence:
+[ci-survey-2026-12-05](evidence/ci-survey-2026-12-05.md).
+
+**Story ST.1 — the `go-service` standard, piloted on Reloader** 📝 Draft
+*As the Reloader team, I want one PR and one release workflow for a Go service, with
+signing, SBOM and the vulnerability gate built in, so that Reloader (and every Go
+service after it) has no pipeline of its own.*
+- **Done:** `go-service-pr.yaml` and `go-service-release.yaml` here with tests and docs
+  (`docs/pipelines.md`, secrets naming); Reloader `v2` and `master` hold thin callers
+  only and release through them.
+
+**Story ST.2 — `pipeline-policy` check, in report mode** 📝 Draft
+*As the owner, I want a check that fails any repository whose workflows are not thin
+callers of its kind (with `exceptions.yaml` for owned, expiring exceptions), so that the
+standard is enforceable (ADR-009 layer 2).*
+
+**Story ST.3 — the `go-operator` standard** 📝 Draft *(the largest group: 29 repositories)*
+
+**Story ST.4 — `docs`, `helm-chart`, `go-cli`, `node-app`, `container-image`, `terraform` standards** 📝 Draft *(one story each when picked up)*
+
+**Story ST.5 — enforcement switched on** 📝 Draft *(owner steps: org policy, rulesets; ADR-009 order)*
+
 ## Phase 1 — releases and callers
 
 **Story A.7 — verified installers for the operator and docs tool chain, and `pr-comment`** 🔨 *(approved by the owner 2026-12-05 with M.1/M.2: "go for M.1, migrate Reloader to stakater actions but we start with adding to stakater/.github first"; ⚠️ M.2 was reframed the same day, and the owner has yet to confirm A.7 still stands; PRs #12, #13; planning: [a7-operator-installers](planning/a7-operator-installers.md))*
@@ -105,7 +130,7 @@ first product meets ADR-002.*
   stakater-ab/reloader-enterprise; their pipelines are green; the inline build cache
   is gone; goreleaser is pinned instead of `latest`.
 
-**Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** 📝 Draft
+**Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** ⛔ superseded *(2026-12-05, by ADR-008: repositories move to the standard pipelines instead of `stakater/.github` being migrated as it is)*
 - **Done:** no third-party `uses:` in stakater/.github; the JavaScript-style Slack
   payloads in `publish_operator_image_and_bundle.yaml` are rewritten as JSON; the
   BuildKit v0.10.6 pin is dropped.
