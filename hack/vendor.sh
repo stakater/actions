@@ -3,7 +3,7 @@
 #
 # Usage: hack/vendor.sh [--allow-young <reason>] [--retag <reason>] <owner/repo> <tag> <dir>
 #
-# <owner/repo>: owner must be in ALLOWED_OWNERS (actions/ only, today).
+# <owner/repo>: owner must be in ALLOWED_OWNERS (actions, and step-security for harden-runner; ADR-003 rev 2).
 # <dir> is a top-level directory name of this repo (^[a-z0-9][a-z0-9-]*$), new or already vendored.
 # Copies only action.yml|action.yaml, dist/ and LICENSE* from the upstream tag and writes
 # <dir>/UPSTREAM. Re-running for the same tag and commit is a no-op.
@@ -26,7 +26,7 @@
 set -euo pipefail
 
 COOLDOWN_DAYS=7
-ALLOWED_OWNERS="actions"
+ALLOWED_OWNERS="actions step-security"
 die() { echo "vendor.sh: $*" >&2; exit 1; }
 usage() { echo "usage: $0 [--allow-young <reason>] [--retag <reason>] <owner/repo> <tag> <dir>" >&2; exit 2; }
 

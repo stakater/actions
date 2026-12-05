@@ -117,6 +117,7 @@ Adding an action is a story (`docs/roadmap.md`, approved first, planning doc fro
 | [`download-artifact`](download-artifact/) | vendored | `actions/download-artifact` | Download a workflow artifact (#2) |
 | [`ghcr-cleanup`](ghcr-cleanup/) | own | `dataaxiom/ghcr-cleanup-action` | Delete GHCR package versions by tag, safely (#5) |
 | [`github-script`](github-script/) | vendored | `actions/github-script` | Run JavaScript against the GitHub API (#2) |
+| [`harden-runner`](harden-runner/) | vendored | `step-security/harden-runner` | Per-job egress audit (`egress-policy: audit` only) (E.1) |
 | [`helm-gh-pages`](helm-gh-pages/) | own | `stefanprodan/helm-gh-pages` | Package charts and publish to a gh-pages index (#5) |
 | [`pr-comment`](pr-comment/) | own | `mshick/add-pr-comment` | Comment on a PR, or update the comment it posted (A.7) |
 | [`repository-dispatch`](repository-dispatch/) | own | `peter-evans/repository-dispatch` | Send a repository_dispatch event (#5) |

@@ -1,0 +1,102 @@
+name: test-harden-runner
+
+# ⚠️ Not a local fake (ADR-007 deviation, see harden-runner/README.md): harden-runner is a client
+# of StepSecurity's API and downloads StepSecurity's agent, so these jobs reach both.
+on:
+  pull_request:
+    paths: ['harden-runner/**', '.github/workflows/test-harden-runner.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  audit:
+    name: audit mode on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # The runner does not run `pre` for a local ./ action (callers' stakater/actions/...@sha
+      # does), so the pre entry point, which installs the agent, is run as the runner would.
+      - name: Run the pre step (agent install) with egress-policy audit
+        env:
+          INPUT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export GITHUB_STATE="$RUNNER_TEMP/harden-runner-state"
+          : > "$GITHUB_STATE"
+          env 'INPUT_EGRESS-POLICY=audit' 'INPUT_DISABLE-TELEMETRY=false' 'INPUT_DISABLE-SUDO=false' \
+            'INPUT_DISABLE-SUDO-AND-CONTAINERS=false' 'INPUT_DISABLE-FILE-MONITORING=false' \
+            'INPUT_USE-POLICY-STORE=false' 'INPUT_DEPLOY-ON-SELF-HOSTED-VM=false' \
+            node harden-runner/dist/pre/index.js
+
+      - name: Assert the agent runs and audit does not block egress
+        run: |
+          set -euo pipefail
+          systemctl is-active agent
+          test -s /home/agent/agent.status
+          cat /home/agent/agent.status
+          # github.com, not api.github.com: unauthenticated API calls from shared runner IPs get 403s
+          curl -fsS -o /dev/null https://github.com
+
+      - name: Run ./harden-runner (main and post) in audit mode
+        uses: ./harden-runner # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          egress-policy: audit
+
+  bad-policy:
+    name: a bogus egress-policy is reported on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # Upstream's pre step always ends with process.exit(0) (src/setup.ts), so a bogus policy does
+      # NOT fail the step: it prints the error and installs the agent anyway. This pins that
+      # behaviour, documented in harden-runner/README.md; if upstream starts failing, revisit.
+      - name: Negative - egress-policy bogus prints the reason (and, upstream, exits 0)
+        env:
+          INPUT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export GITHUB_STATE="$RUNNER_TEMP/harden-runner-state"
+          : > "$GITHUB_STATE"
+          rc=0
+          env 'INPUT_EGRESS-POLICY=bogus' 'INPUT_DISABLE-TELEMETRY=false' 'INPUT_DISABLE-SUDO=false' \
+            'INPUT_DISABLE-SUDO-AND-CONTAINERS=false' 'INPUT_DISABLE-FILE-MONITORING=false' \
+            'INPUT_USE-POLICY-STORE=false' 'INPUT_DEPLOY-ON-SELF-HOSTED-VM=false' \
+            node harden-runner/dist/pre/index.js > out.log 2>&1 || rc=$?
+          echo "pre step exit code: $rc (upstream exits 0)"
+          # ::error:: is the runner's annotation command; strip its prefix so the expected line is
+          # not reported as this step's failure.
+          sed 's/^::error::/expected error: /' out.log
+          grep -qF '::error::egress-policy must be either audit or block' out.log

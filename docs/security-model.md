@@ -35,9 +35,14 @@ tag ruleset, by contrast, are enforced by GitHub.
 - **zizmor and shellcheck do not understand intent.** A script that is well-formed but
   does the wrong thing (deletes the wrong package) passes them. That is what the
   negative tests and reviews are for, and they found several such bugs before merge.
-- **The vendored JavaScript bundles (`dist/`, about 16 MB) are not analysed** beyond
-  the network-endpoint review in each README. We trust upstream (GitHub's own actions)
-  at a reviewed tag, plus the cooldown.
+- **The vendored JavaScript bundles (`dist/`, about 28 MB) are not analysed** beyond
+  the network-endpoint review in each README. We trust upstream (GitHub's own actions,
+  and StepSecurity for `harden-runner`) at a reviewed tag, plus the cooldown.
+- **`harden-runner` runs a binary and talks to a service we do not control.** Its agent is
+  pinned by version and sha256 inside the vendored bundle (cross-checked, see its README),
+  but no signature is checked, StepSecurity's API picks which of two pinned agents runs, and
+  the job's egress telemetry goes to StepSecurity. Only `audit` mode is supported: `block`
+  writes the Actions cache (ADR-005).
 - **Pinned tools can have CVEs.** Nothing yet re-scans the pinned versions of trivy,
   helm, cosign and the rest against advisories; that is story Q.1. Until then a
   vulnerable pinned tool is caught only when someone bumps it.
