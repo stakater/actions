@@ -77,7 +77,15 @@ binary runs in our CI.*
 
 ## Phase 1 — releases and callers
 
-**Story R.1 — first release and the release routine** 🔨 *(approved by the owner 2026-12-04: "go"; planning: [r1-release](planning/r1-release.md))*
+**Story DX.3 — adoption questions answered in the repository** 🔨 *(asked by the owner 2026-12-05: "answer each question separately … documented in the actions repo")*
+*As a team about to migrate, I want to know how to migrate, what the tests prove, what
+the security checks do and do not cover, and how the rule is enforced, so that nobody
+adopts these actions on assumptions.*
+- **Done:** `docs/migrating.md`, `docs/testing.md`, `docs/security-model.md`,
+  `docs/enforcement.md` on `main`, each reviewed against the code.
+
+
+**Story R.1 — first release and the release routine** ✅ *(v0.1.0 = 09de04a, immutable release, all 21 test workflows green on it; approved by the owner 2026-12-04: "go"; planning: [r1-release](planning/r1-release.md))*
 *As a caller, I want a tagged release `v0.1.0` and a written release routine, so that I
 can pin a SHA that means something.*
 - **Done:** `docs/releasing.md`; `CHANGELOG.md` section for v0.1.0; the GitHub release

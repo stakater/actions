@@ -6,6 +6,10 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+### Added
+- Adoption docs: `docs/migrating.md` (what replaces what, how to migrate safely),
+  `docs/testing.md`, `docs/security-model.md`, `docs/enforcement.md` (DX.3).
+
 ## [0.1.0] - 2026-12-04
 
 First release: the 24 actions Stakater workflows may use (ADR-002).

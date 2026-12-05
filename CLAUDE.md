@@ -38,6 +38,7 @@ status here; they go stale.
 | What a vendored action is pinned to | `<name>/UPSTREAM` |
 | What changed in each release | `CHANGELOG.md`; how to cut one: `docs/releasing.md` |
 | What is still unverified | ⚠️ marks in `docs/` and the action READMEs |
+| How a repository migrates, what testing proves, the security model, org enforcement | `docs/migrating.md`, `docs/testing.md`, `docs/security-model.md`, `docs/enforcement.md` |
 
 ## Read first
 
