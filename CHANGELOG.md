@@ -6,6 +6,8 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-05
+
 ### Added
 - `attest`: vendored `actions/attest` v4.2.2; replaces `actions/attest-build-provenance`, a
   composite wrapper around it. `hack/vendor.sh` now accepts `runs.main: ./dist/...` (A.8).
@@ -55,6 +57,7 @@ changes for callers" section. Our own replacements implement only the inputs Sta
 callers use; most READMEs list what is not supported, and the action's `inputs:` are
 the complete list. Non-blocking follow-ups from the reviews are in `docs/roadmap.md`.
 
-[Unreleased]: https://github.com/stakater/actions/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/stakater/actions/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/stakater/actions/releases/tag/v0.3.0
 [0.2.0]: https://github.com/stakater/actions/releases/tag/v0.2.0
 [0.1.0]: https://github.com/stakater/actions/releases/tag/v0.1.0
