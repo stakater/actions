@@ -109,6 +109,7 @@ Adding an action is a story (`docs/roadmap.md`, approved first, planning doc fro
 
 | Action | Kind | Replaces | Description |
 |--------|------|----------|-------------|
+| [`attest`](attest/) | vendored | `actions/attest-build-provenance`, `actions/attest` | Build provenance attestation (A.8) |
 | [`check-semver-increased`](check-semver-increased/) | own | `aleoyakas/check-semver-increased-action` | Fail unless a version increased (#5) |
 | [`checkout`](checkout/) | vendored | `actions/checkout` | Check out a repository (#2) |
 | [`create-pull-request`](create-pull-request/) | own | `peter-evans/create-pull-request` | Commit changes to a branch and open/update a PR (#5) |
