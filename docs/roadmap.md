@@ -112,10 +112,19 @@ first product meets ADR-002.*
 
 **Story M.3 — the remaining repositories, product repositories first** 📝 Draft *(Jira SA-9826)*
 
-**Story E.1 — egress control without a third-party action** 📝 Draft
-*As the owner, I want to limit where CI jobs can connect, so that a compromised step
-cannot send secrets out.* Needs an ADR first: SA-9821 planned StepSecurity
-harden-runner, which is third-party and conflicts with ADR-002.
+**Story E.1 — per-job egress audit from `stakater/actions` (vendored harden-runner)** 🔨 *(re-scoped and approved by the owner 2026-12-05, decision relayed by the hardened-images session: "vendor step-security/harden-runner into stakater/actions as `harden-runner` … so repos like stakater/hardened-images can keep a per-job egress audit while using only stakater/actions"; Jira SA-9916; planning: [e1-harden-runner](planning/e1-harden-runner.md))*
+*As the owner of a repository that audits each job's network egress (stakater/hardened-images),
+I want harden-runner from `stakater/actions`, so that the audit stays while the workflows use
+only our actions (ADR-002).* The earlier Draft ("needs an ADR first: harden-runner is
+third-party and conflicts with ADR-002") is answered by ADR-003 revision 2: vendored, not
+rewritten. Enforcing egress (`block`) is not part of this story (see the action's README).
+- **Done:** `harden-runner/` vendored by `hack/vendor.sh` from `step-security/harden-runner`
+  at a release at least 7 days old, with `UPSTREAM`; `hack/vendor.sh` accepts the
+  `step-security` owner (unit test) and still refuses others; ADR-003 revision 2 records
+  why; `test-harden-runner.yaml` shows on amd64 and arm64 that the agent starts in `audit`
+  mode and that a bogus `egress-policy` fails for that reason; the README states the
+  agent download's pin and what it does not verify; `docs/migrating.md`, `README.md` and
+  `CHANGELOG.md` updated.
 
 **Story Q.1 — the outer audit runs on a schedule** 📝 Draft
 *As the owner, I want a scheduled check that every pinned tool and vendored action has
