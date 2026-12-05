@@ -1,0 +1,49 @@
+name: spike-own-commit
+
+# ST.0 spike for ADR-008 §5: a reusable workflow fetches this repository at its own
+# commit (job.workflow_sha) and runs an action from it by local path. Not a supported
+# interface; ST.1 removes it or turns it into the first standard.
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  own-commit:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch the called workflow's repository at its own commit
+        env:
+          CALLER_REPO: ${{ github.repository }}
+          CALLER_SHA: ${{ github.sha }}
+          WF_REPO: ${{ job.workflow_repository }}
+          WF_SHA: ${{ job.workflow_sha }}
+          WF_REF: ${{ job.workflow_ref }}
+        run: |
+          set -euo pipefail
+          printf 'caller: %s@%s\ncalled: %s@%s (%s)\n' "$CALLER_REPO" "$CALLER_SHA" "$WF_REPO" "$WF_SHA" "$WF_REF"
+          # An unsupported or empty context must fail, never fall back to another ref.
+          [[ "$WF_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::job.workflow_repository unusable: '$WF_REPO'"; exit 1; }
+          [[ "$WF_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::job.workflow_sha unusable: '$WF_SHA'"; exit 1; }
+          dir="$GITHUB_WORKSPACE/.stakater-actions"
+          git init -q "$dir"
+          git -C "$dir" remote add origin "https://github.com/${WF_REPO}.git"
+          git -C "$dir" fetch -q --depth 1 origin "$WF_SHA"
+          git -C "$dir" checkout -q FETCH_HEAD
+          got="$(git -C "$dir" rev-parse HEAD)"
+          echo "checked out: $got"
+          test "$got" = "$WF_SHA"
+
+      - id: yq
+        uses: ./.stakater-actions/setup-yq
+
+      - name: Assert the action from the fetched commit ran
+        env:
+          OUT_VERSION: ${{ steps.yq.outputs.version }}
+          OUT_PATH: ${{ steps.yq.outputs.path }}
+        run: |
+          set -euo pipefail
+          test "$(command -v yq)" = "$OUT_PATH/yq"
+          yq --version | tee /dev/stderr | grep -F "${OUT_VERSION#v}"
