@@ -57,8 +57,7 @@ tag ruleset, by contrast, are enforced by GitHub.
   after the fact.
 - **The runner itself** (GitHub-hosted image, Docker, git, curl) is trusted.
 - **Callers' own workflows** are not checked by this repository: token permissions,
-  secrets and triggers there are the caller's job (zizmor should run in each caller;
-  SA-9820).
+  secrets and triggers there are the caller's job (zizmor should run in each caller).
 
 ## Reporting
 

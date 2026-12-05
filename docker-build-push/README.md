@@ -1,8 +1,7 @@
 # docker-build-push
 
 Builds an image with `docker buildx build` and optionally pushes or loads it.
-Own replacement for [`docker/build-push-action`](https://github.com/docker/build-push-action)
-(SA-9916), covering the inputs Stakater workflows use. Run [`setup-buildx`](../setup-buildx) (and
+Own replacement for [`docker/build-push-action`](https://github.com/docker/build-push-action), covering the inputs Stakater workflows use. Run [`setup-buildx`](../setup-buildx) (and
 [`setup-qemu`](../setup-qemu) for multi-arch) first.
 
 ## Inputs
@@ -93,7 +92,7 @@ Upstream also skips the default when BuildKit is older than v0.11; we do not che
 
 - **`cache-from` / `cache-to` (any cache)**: banned. A shared build cache can be poisoned by a
   less-trusted workflow and then baked into a release image. Callers that set `cache-to: type=inline`
-  (several `stakater/.github` workflows and `reloader-enterprise`) must drop it when migrating.
+  (several `stakater/.github` workflows and internal callers) must drop it when migrating.
 - `context` default is the local path `.`, not upstream's Git URL context.
 - Not implemented because no Stakater workflow uses them: `builder` (the current builder from
   `setup-buildx` is used), `provenance`, `sbom`, `attests`, `annotations`, `outputs`, `no-cache`,

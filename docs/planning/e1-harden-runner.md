@@ -3,7 +3,7 @@
 Story: `docs/roadmap.md` E.1 (👍 approved by the owner 2026-12-05, relayed by the
 hardened-images session). Driver: stakater/hardened-images runs
 `step-security/harden-runner` with `egress-policy: audit` in 20 jobs and must move to
-`stakater/actions` only (ADR-002, epic SA-9816, story SA-9916).
+`stakater/actions` only (ADR-002).
 
 ## Why (one paragraph)
 
@@ -92,7 +92,7 @@ Merging (owner review) and cutting a release (owner). Migrating hardened-images 
 - `egress-policy: block`, `allowed-endpoints`, `disable-sudo*`, policy store, secure
   registry: no caller uses them; `block` also writes the Actions cache (ADR-005).
 - Verifying the agent's signature or attestation: needs either an upstream change or our
-  own installer for the agent; filed as Jira SA-9971 (roadmap follow-ups).
+  own installer for the agent; filed as a follow-up (roadmap, "Follow-ups from the reviews").
 - v2.24.0 (what hardened-images pins today): vendor it with `/revendor` on or after
   2026-12-09.
 

@@ -1,8 +1,7 @@
 # stakater/actions
 
 The **only** GitHub Actions Stakater workflows may use. Every third-party action we depended on is
-replaced here by an installer, our own implementation, or a vendored copy we review and own
-(Jira SA-9916). Workflows may also call reusable workflows from `stakater/.github`; nothing else.
+replaced here by an installer, our own implementation, or a vendored copy we review and own. Workflows may also call reusable workflows from `stakater/.github`; nothing else.
 
 Why: a third-party action runs with the workflow's token and secrets, and a tag can be moved or a
 release compromised at any time. Owning the code (and pinning every tool by version + sha256) makes
@@ -16,7 +15,8 @@ decisions in [`docs/adr/`](docs/adr/). Run every check with `make verify`.
 
 Adopting these actions: [migrating a repository](docs/migrating.md), [how they are
 tested and what that does not prove](docs/testing.md), [the security model](docs/security-model.md),
-and [enforcing "only `stakater/actions`"](docs/enforcement.md).
+and [enforcing "only `stakater/actions`"](docs/enforcement.md). Admin-only settings, with
+what each means and how to do it: [owner steps](docs/owner-steps.md).
 
 ## Kinds of action
 

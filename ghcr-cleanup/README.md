@@ -10,7 +10,7 @@ manifests and cosign artifacts that belong only to them. Replaces
 - uses: stakater/actions/ghcr-cleanup@<full-commit-sha> # <tag>
   with:
     token: ${{ secrets.GHCR_TOKEN }}
-    delete-tags: ghcr.io/stakater/reloader-enterprise:v1.2.3
+    delete-tags: ghcr.io/stakater/example:v1.2.3
 ```
 
 ## Inputs
@@ -28,7 +28,7 @@ No outputs.
 **No implicit package.** `owner` and `package` have no defaults: a delete tool should not guess. With
 bare tags both are required. With full references they come from the references; every reference must
 name the same package, and if `owner`/`package` are also set they must match. dataaxiom expected bare
-tags; `reloader-enterprise` passes full references (`${GHCR_IMAGE_REPOSITORY}:${TAG}`), which work as is.
+tags; one internal caller passes full references (`${GHCR_IMAGE_REPOSITORY}:${TAG}`), which work as is.
 Note that its repository owner is `stakater-ab` while the image lives under `ghcr.io/stakater`.
 
 ## Behaviour

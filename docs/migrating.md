@@ -28,7 +28,7 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 | `azure/setup-helm` | `setup-helm` | |
 | `d3adb5/helm-unittest-action` | `setup-helm-unittest`, then `run: helm unittest <charts>` | `charts`/`flags`/`helm-version` inputs move to the `run:` line; `setup-helm` must run first |
 | `mikefarah/yq` | `setup-yq`, then `run: yq …` | |
-| `sigstore/cosign-installer` | `setup-cosign` | `cosign-release` becomes `version`; only versions in the table (v3.1.6 today). reloader-enterprise pins cosign v2.4.0, so migrating moves its signing step to cosign v3 ⚠️ untested there |
+| `sigstore/cosign-installer` | `setup-cosign` | `cosign-release` becomes `version`; only versions in the table (v3.1.6 today). Reloader Enterprise pins cosign v2.4.0, so migrating moves its signing step to cosign v3 ⚠️ untested there |
 | `aquasecurity/trivy-action` | `setup-trivy`, then `run: trivy …` | scan flags move to the `run:` line |
 | curl-installed `kind` / `kubectl` | `setup-kind` / `setup-kubectl` | |
 | `8398a7/action-slack` | `slack-notify` | the `SLACK_WEBHOOK_URL` / `GITHUB_TOKEN` env vars become the `webhook-url` / `github-token` inputs; `custom_payload` becomes `custom-payload` and must be strict JSON (it was evaluated as JavaScript) |
@@ -67,5 +67,5 @@ change to the action), never fall back to the third-party action.
 | Repository | Third-party actions left | Blocked by |
 |---|---|---|
 | stakater/Reloader (`master`, `v2`) | 18 kinds, all with a replacement | M.1 not started; `stakater/.github` `pull_request_doc_qa` (M.2) |
-| stakater-ab/reloader-enterprise | 14 kinds; SonarSource has no replacement | M.1; `stakater/.github` `release_template`, `pull_request_doc_qa` (M.2) |
-| stakater/.github | ⚠️ not counted yet (baseline SA-9817) | M.2 |
+| the private Reloader Enterprise release repository | 14 kinds; SonarSource has no replacement | M.1; `stakater/.github` `release_template`, `pull_request_doc_qa` (M.2) |
+| stakater/.github | ⚠️ not counted yet (baseline survey pending) | M.2 |

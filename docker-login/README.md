@@ -1,7 +1,7 @@
 # docker-login
 
 Logs in to a container registry with `docker login --username … --password-stdin`.
-Own replacement for [`docker/login-action`](https://github.com/docker/login-action) (SA-9916).
+Own replacement for [`docker/login-action`](https://github.com/docker/login-action).
 
 ## Inputs
 

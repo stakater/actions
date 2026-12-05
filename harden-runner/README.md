@@ -1,7 +1,7 @@
 # harden-runner
 
 Vendored copy of [`step-security/harden-runner`](https://github.com/step-security/harden-runner) at `v2.23.0` (exact commit in [`UPSTREAM`](UPSTREAM)).
-Replaces `step-security/harden-runner` in Stakater workflows (story E.1, SA-9916). Only `action.yml`,
+Replaces `step-security/harden-runner` in Stakater workflows (story E.1). Only `action.yml`,
 `dist/` and the licence are copied; nothing here is edited by hand. Runtime: `node24` with `pre`,
 `main` and `post` steps, as upstream declares.
 
@@ -58,7 +58,7 @@ pair) were cross-checked against GitHub's recorded asset digests and the upstrea
 What this does **not** meet of ADR-004:
 
 - **No signature check.** GitHub build attestations exist for the agent assets; harden-runner does
-  not verify them, and we cannot add a check without editing vendored code (Jira SA-9971).
+  not verify them, and we cannot add a check without editing vendored code (roadmap follow-ups).
 - **The checksum table is upstream's**, inside the bundle, not a table this repository owns and
   cross-checks per bump. A re-vendor must re-run the cross-check above (`hack/update-checksum.sh
   step-security/agent <tag> <asset>`).

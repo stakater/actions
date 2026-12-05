@@ -1,7 +1,10 @@
 # Enforcing "only `stakater/actions`" across the organisations
 
 ADR-002 says Stakater workflows may use only `stakater/actions`, reusable workflows from
-`stakater/.github`, and local `./` actions. A rule in a document is not enforcement.
+`stakater/.github`, and local `./` actions. ⚠️ Once ADR-008/009 are accepted and the
+repositories have moved to the standard pipelines, reusable workflows come only from
+this repository and `stakater/.github` leaves the list; not before, or the repositories
+that still call it break. A rule in a document is not enforcement.
 GitHub enforces it at the organisation level; this page says how, and in what order.
 
 ## The controls
@@ -10,8 +13,8 @@ GitHub enforces it at the organisation level; this page says how, and in what or
 |---|---|---|
 | **Allowed actions policy** (organisation → Settings → Actions → General → Policies) | the runner refuses to start a job that uses an action or reusable workflow not on the list | an org admin, in **both** `stakater` and `stakater-ab` |
 | **Require actions pinned to a full-length commit SHA** (same page) | an *action* referenced by tag or branch is refused. **Reusable workflows can still be referenced by tag** (GitHub's documentation), so pinning those stays each repository's job (zizmor `unpinned-uses`) | org admin |
-| **Default `GITHUB_TOKEN` read-only** (same page, "Workflow permissions") | jobs get write access only where they declare it | org admin (SA-9822) |
-| zizmor in each repository | template injection, dangerous triggers and permissions in the caller's own workflows | each repository's CI (SA-9820) |
+| **Default `GITHUB_TOKEN` read-only** (same page, "Workflow permissions") | jobs get write access only where they declare it | org admin |
+| zizmor in each repository | template injection, dangerous triggers and permissions in the caller's own workflows | each repository's CI |
 
 ## The policy to set
 
@@ -44,9 +47,8 @@ itself.
 
 ## The order (flipping it first would break most pipelines)
 
-1. **Baseline**: list every `uses:` in every non-archived repository of both orgs
-   (SA-9817). Today most of them are third-party.
-2. **Migrate** the shared reusable workflows first (`stakater/.github`, story M.2): one
+1. **Baseline**: list every `uses:` in every non-archived repository of both orgs. Today most of them are third-party.
+2. **Migrate** to the standard pipelines (ADR-008, stories ST.1–ST.4), pilot first: one
    change there reaches most repositories. Then product repositories (M.1 Reloader
    first, then M.3), following `docs/migrating.md`.
 3. **Audit mode**: before the switch, run the baseline again; any repository still
@@ -68,4 +70,4 @@ itself.
 ## Status (2026-12-05)
 
 Not enforced. The policies cannot be read without org-admin rights (`gh api` returned
-403); the migration (M.1–M.3) has not started; SA-9822 tracks the switch.
+403); the migration (M.1–M.3) has not started; an internal ticket tracks the switch.

@@ -10,11 +10,10 @@ Stories are the unit of delivery. Each one must serve `docs/vision.md`.
   progress** → **✅ Done** (Done line met, checks green, planning doc linked). Nothing
   moves from Draft to In progress without explicit approval.
 - **One story at a time**, end to end. The full method: [method.md](method.md).
-- Jira: epic SA-9816 (Hardened Actions), story SA-9916 (this repository).
 
 ## Phase 0 — method, decisions and the first actions
 
-**Story DX.1 — the method and the decisions are written down** 🔨 *(merged #1 (1dc7b72), #7 (26741d1); reviewed ⚠️ see note; approved by the owner 2026-12-04: "follow the same strategy as kube-ward and other repos"; planning: [dx1-method](planning/dx1-method.md))*
+**Story DX.1 — the method and the decisions are written down** 🔨 *(merged #1 (1dc7b72), #7 (26741d1); reviewed ⚠️ see note; approved by the owner 2026-12-04: "follow the same strategy as our other repos"; planning: [dx1-method](planning/dx1-method.md))*
 *As a maintainer or a cold agent session, I want the method, vision, roadmap and ADRs
 in the repo, so that nobody builds from unreviewed decisions or chat history.*
 - **Done:** `CLAUDE.md`, `docs/method.md`, `docs/vision.md`, this roadmap,
@@ -75,9 +74,58 @@ binary runs in our CI.*
 - **Done:** each installs on amd64 and arm64, reports the right version, and fails on
   an unknown version and on a wrong checksum.
 
+## Phase 2 — one standard pipeline per kind (ADR-008, ADR-009)
+
+Direction set by the owner on 2026-12-05: standardize first, then migrate every repository
+to the standard, and enforce it with no bypass. Evidence:
+[ci-survey-2026-12-05](evidence/ci-survey-2026-12-05.md).
+
+**Story ST.0 — prove a standard workflow can use this repository's actions at its own commit** 📝 Draft *(spike for ADR-008 §5)*
+*As the author of the standard workflows, I want a called workflow to check out this
+repository at its own commit and run its actions from there, so that workflows and
+actions are always reviewed and released together.*
+- **Done:** a test caller repository runs a reusable workflow from a branch here; the log
+  shows the checked-out SHA equals the called workflow's commit, for a branch and for a
+  release tag; the result (or the fallback) is written into ADR-008.
+
+**Story ST.1 — the `go-service` standard, piloted on Reloader** 📝 Draft
+*As the Reloader team, I want one standard for a Go service, with build separated from
+publish and signing, SBOM and the vulnerability gate in the standard, so that Reloader
+(and every Go service after it) has no pipeline of its own.*
+- **Done:** `go-service` PR and release workflows and their extras here, with tests and
+  `docs/pipelines.md` (inputs, destinations, secrets naming, verify command); Reloader's
+  default branch `v2` holds thin callers only and has released through them, to its
+  current destinations unchanged; the frozen `v1` line follows in a second step. Needs
+  ADR-008 question 1 answered.
+
+**Story ST.2 — `pipeline-policy` check, in report mode** 📝 Draft
+*As the owner, I want a check that fails any repository whose workflows are not thin
+callers of its kind, with owned, expiring exceptions, so that the standard is
+enforceable (ADR-009 control 3).*
+- **Done:** the check and `exceptions.yaml` here with tests (it fails on each kind of
+  violation it claims to catch); run in report mode on the pilot.
+
+**Story ST.3 — the `go-operator` standard** 📝 Draft
+*As a team owning an operator, I want one standard including the OLM bundle, catalog and
+the optional certification, so that the largest group of repositories shares one
+pipeline.*
+- **Done:** the standard here with tests; one operator repository migrated as the pilot.
+
+**Story ST.4 — the remaining kinds** 📝 Draft *(`docs`, `helm-chart`, `go-cli`, `node-app`, `container-image`, `terraform-*`; one story each when picked up)*
+- **Done:** each kind's standard here with tests and one repository migrated per kind.
+
+M.1 (Reloader) is delivered through ST.1 for `v2`, then the frozen line; the Reloader
+Enterprise release repository stays an exception until a kind fits it. M.3 is delivered
+through ST.3 and ST.4. A.7's actions are building blocks of ST.1 (`setup-oras`), ST.3
+(operator installers) and ST.4 (`setup-vale`, `pr-comment`).
+
+**Story ST.5 — enforcement switched on** 📝 Draft *(owner steps for ADR-009 controls 1, 2, 4, 6)*
+- **Done:** ADR-009 controls in place in both organisations, in the order it gives; the
+  scheduled audit reports no violation outside `exceptions.yaml`.
+
 ## Phase 1 — releases and callers
 
-**Story A.7 — verified installers for the operator and docs tool chain, and `pr-comment`** 🔨 *(approved by the owner 2026-12-05 with M.1/M.2: "go for M.1, migrate Reloader to stakater actions but we start with adding to stakater/.github first"; ⚠️ M.2 was reframed the same day, and the owner has yet to confirm A.7 still stands; PRs #12, #13; planning: [a7-operator-installers](planning/a7-operator-installers.md))*
+**Story A.7 — verified installers for the operator and docs tool chain, and `pr-comment`** 🔨 *(approved by the owner 2026-12-05 with M.1/M.2: "go for M.1, migrate Reloader to stakater actions but we start with adding to stakater/.github first"; re-confirmed by the owner after the M.2 reframe on 2026-12-05 ("yes A.7 still stands"); PRs #12, #13; planning: [a7-operator-installers](planning/a7-operator-installers.md))*
 *As the maintainer of the shared pipelines, I want verified installers for preflight,
 operator-sdk, opm, oras and vale, and an own replacement for mshick/add-pr-comment, so
 that the operator and docs pipelines need no third-party action.*
@@ -98,21 +146,21 @@ can pin a SHA that means something.*
 - **Done:** `docs/releasing.md`; `CHANGELOG.md` section for v0.1.0; the GitHub release
   exists on a commit of `main` after A.1–A.6 merged.
 
-**Story M.1 — Reloader and Reloader Enterprise use only `stakater/actions`** 📝 Draft *(Jira SA-9915)*
+**Story M.1 — Reloader and Reloader Enterprise use only `stakater/actions`** 📝 Draft
 *As the Reloader team, I want our workflows to call only these actions, so that the
 first product meets ADR-002.*
 - **Done:** no third-party `uses:` in stakater/Reloader (master, v2) and
-  stakater-ab/reloader-enterprise; their pipelines are green; the inline build cache
+  the private Reloader Enterprise release repository; their pipelines are green; the inline build cache
   is gone; goreleaser is pinned instead of `latest`.
 
-**Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** 📝 Draft
+**Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** ⛔ to be superseded once ADR-008 is accepted *(2026-12-05: repositories move to the standard pipelines instead of `stakater/.github` being migrated as it is)*
 - **Done:** no third-party `uses:` in stakater/.github; the JavaScript-style Slack
   payloads in `publish_operator_image_and_bundle.yaml` are rewritten as JSON; the
   BuildKit v0.10.6 pin is dropped.
 
-**Story M.3 — the remaining repositories, product repositories first** 📝 Draft *(Jira SA-9826)*
+**Story M.3 — the remaining repositories, product repositories first** 📝 Draft
 
-**Story E.1 — per-job egress audit from `stakater/actions` (vendored harden-runner)** 🔨 *(re-scoped and approved by the owner 2026-12-05, decision relayed by the hardened-images session: "vendor step-security/harden-runner into stakater/actions as `harden-runner` … so repos like stakater/hardened-images can keep a per-job egress audit while using only stakater/actions"; Jira SA-9916; planning: [e1-harden-runner](planning/e1-harden-runner.md))*
+**Story E.1 — per-job egress audit from `stakater/actions` (vendored harden-runner)** 🔨 *(re-scoped and approved by the owner 2026-12-05, decision relayed by the hardened-images session: "vendor step-security/harden-runner into stakater/actions as `harden-runner` … so repos like stakater/hardened-images can keep a per-job egress audit while using only stakater/actions"; planning: [e1-harden-runner](planning/e1-harden-runner.md))*
 *As the owner of a repository that audits each job's network egress (stakater/hardened-images),
 I want harden-runner from `stakater/actions`, so that the audit stays while the workflows use
 only our actions (ADR-002).* The earlier Draft ("needs an ADR first: harden-runner is
@@ -160,9 +208,9 @@ What the reviewers left as non-blocking:
 - **create-pull-request:** when a URL is refused only for carrying credentials, the
   redacted message looks like a match; say "(credentials in URL)". The token-as-header
   path is untested against a real git server.
-- **ghcr-cleanup:** never run against real GHCR. Its first real use (reloader-enterprise
+- **ghcr-cleanup:** never run against real GHCR. Its first real use (Reloader Enterprise
   unpublish) starts with `dry-run: true`, with `owner`/`package` set explicitly.
-- **harden-runner (Jira SA-9971):** the agent it downloads is pinned by sha256 in upstream's
+- **harden-runner:** the agent it downloads is pinned by sha256 in upstream's
   code but not signature-verified, and StepSecurity's API picks which pinned agent runs;
   `block` writes the Actions cache (ADR-005). Decide: accept and record, own the agent
   install, or ask upstream. Vendor v2.24.0 with `/revendor` from 2026-12-09.
@@ -178,5 +226,5 @@ What the reviewers left as non-blocking:
 - Private vulnerability reporting on (SECURITY.md links to it).
 - Turn on immutable releases and add a `v*` tag ruleset (block update and delete)
   before the first release (`docs/releasing.md`).
-- Org-level allow-list "only `stakater/*` actions" in both organisations (SA-9822),
+- Org-level allow-list "only `stakater/*` actions" in both organisations,
   after M.1–M.3.
