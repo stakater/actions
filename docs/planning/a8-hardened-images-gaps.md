@@ -1,7 +1,7 @@
 # A.8 — the actions stakater/hardened-images still needs
 
 Story: `docs/roadmap.md` A.8 (requested by the owner 2026-12-05, relayed by the
-hardened-images session; ⚠️ approval to be confirmed on the story PR). Driver: the
+hardened-images session; approved by the owner 2026-12-05: "Yes: approve, merge, cut v0.3.0"). Driver: the
 hardened-images migration pull request (stakater/hardened-images#261) moved every
 replaceable action to `stakater/actions` v0.1.0 and left six third-party uses marked as
 gaps: `actions/attest-build-provenance` (2), `actions/upload-pages-artifact`,
