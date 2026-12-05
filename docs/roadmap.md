@@ -81,24 +81,42 @@ Direction set by the owner on 2026-12-05: standardize first, then migrate every 
 to the standard, and enforce it with no bypass. Evidence:
 [ci-survey-2026-12-05](evidence/ci-survey-2026-12-05.md).
 
+**Story ST.0 — prove a standard workflow can use this repository's actions at its own commit** 📝 Draft *(spike for ADR-008 §5)*
+*As the author of the standard workflows, I want a called workflow to check out this
+repository at its own commit and run its actions from there, so that workflows and
+actions are always reviewed and released together.*
+- **Done:** a test caller repository runs a reusable workflow from a branch here; the log
+  shows the checked-out SHA equals the called workflow's commit, for a branch and for a
+  release tag; the result (or the fallback) is written into ADR-008.
+
 **Story ST.1 — the `go-service` standard, piloted on Reloader** 📝 Draft
-*As the Reloader team, I want one PR and one release workflow for a Go service, with
-signing, SBOM and the vulnerability gate built in, so that Reloader (and every Go
-service after it) has no pipeline of its own.*
-- **Done:** `go-service-pr.yaml` and `go-service-release.yaml` here with tests and docs
-  (`docs/pipelines.md`, secrets naming); Reloader `v2` and `master` hold thin callers
-  only and release through them.
+*As the Reloader team, I want one standard for a Go service, with build separated from
+publish and signing, SBOM and the vulnerability gate in the standard, so that Reloader
+(and every Go service after it) has no pipeline of its own.*
+- **Done:** `go-service` PR and release workflows and their extras here, with tests and
+  `docs/pipelines.md` (inputs, destinations, secrets naming, verify command); Reloader's
+  default branch `v2` holds thin callers only and has released through them, to its
+  current destinations unchanged; the frozen `v1` line follows in a second step. Needs
+  ADR-008 question 1 answered.
 
 **Story ST.2 — `pipeline-policy` check, in report mode** 📝 Draft
 *As the owner, I want a check that fails any repository whose workflows are not thin
-callers of its kind (with `exceptions.yaml` for owned, expiring exceptions), so that the
-standard is enforceable (ADR-009 layer 2).*
+callers of its kind, with owned, expiring exceptions, so that the standard is
+enforceable (ADR-009 control 3).*
+- **Done:** the check and `exceptions.yaml` here with tests (it fails on each kind of
+  violation it claims to catch); run in report mode on the pilot.
 
-**Story ST.3 — the `go-operator` standard** 📝 Draft *(the largest group: 29 repositories)*
+**Story ST.3 — the `go-operator` standard** 📝 Draft
+*As a team owning an operator, I want one standard including the OLM bundle, catalog and
+the optional certification, so that the largest group of repositories shares one
+pipeline.*
+- **Done:** the standard here with tests; one operator repository migrated as the pilot.
 
-**Story ST.4 — `docs`, `helm-chart`, `go-cli`, `node-app`, `container-image`, `terraform` standards** 📝 Draft *(one story each when picked up)*
+**Story ST.4 — the remaining kinds** 📝 Draft *(`docs`, `helm-chart`, `go-cli`, `node-app`, `container-image`, `terraform-*`; one story each when picked up)*
 
-**Story ST.5 — enforcement switched on** 📝 Draft *(owner steps: org policy, rulesets; ADR-009 order)*
+**Story ST.5 — enforcement switched on** 📝 Draft *(owner steps for ADR-009 controls 1, 2, 4, 6)*
+- **Done:** ADR-009 controls in place in both organisations, in the order it gives; the
+  scheduled audit reports no violation outside `exceptions.yaml`.
 
 ## Phase 1 — releases and callers
 

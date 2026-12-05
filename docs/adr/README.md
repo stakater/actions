@@ -12,7 +12,7 @@ follows (`docs/references.md`). How they are written and changed: ADR-001.
 | [005](ADR-005-no-caching.md) | No action caches | Proposed |
 | [006](ADR-006-versioning-and-release.md) | Whole-repo semver releases; callers pin the commit SHA; tags never move | Proposed |
 | [007](ADR-007-testing.md) | Testing: `make verify` = CI; each action tested on amd64 and arm64 with negative cases; no real external services | Proposed |
-| [008](ADR-008-one-pipeline-per-kind.md) | One standard pipeline per kind of project; repositories hold thin callers only | Proposed |
-| [009](ADR-009-enforce-the-standard.md) | The standard is enforced: allow-list, pipeline-policy check, org ruleset, scheduled audit; owned exceptions | Proposed |
+| [008](ADR-008-one-pipeline-per-kind.md) | One standard pipeline per kind: thin callers only, build separated from publish (secrets only in the standard), destinations declared not changed | Proposed |
+| [009](ADR-009-enforce-the-standard.md) | The standard is enforced: allow-list, secrets in environments, pipeline-policy, rulesets on all branches and tags, scheduled audit; owned exceptions | Proposed |
 
 All are **Proposed** until the owner accepts them by reviewing the PR that adds them.
