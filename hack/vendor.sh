@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Vendor a JavaScript GitHub Action at a release tag into this repo (SA-9916, ADR-003).
+# Vendor a JavaScript GitHub Action at a release tag into this repo (ADR-003).
 #
 # Usage: hack/vendor.sh [--allow-young <reason>] [--retag <reason>] <owner/repo> <tag> <dir>
 #

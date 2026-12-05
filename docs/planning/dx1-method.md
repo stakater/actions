@@ -1,7 +1,7 @@
 # DX.1 + DX.2 — the method, the decisions, and `make verify`
 
 Story: `docs/roadmap.md` DX.1 and DX.2 (👍 Approved by the owner 2026-12-04: "follow the
-same strategy as kube-ward and other repos … CLAUDE.md, ADRs, stories"). Driver: the
+same strategy as our other repos … CLAUDE.md, ADRs, stories"). Driver: the
 repository was created and filled the same day without the method in place.
 
 ## Why (one paragraph)
@@ -15,8 +15,8 @@ rules from chat history, or breaks one without knowing it exists.
 - ADR-007: CI runs exactly `make verify`.
 
 ## Prior art
-`stakater/hardened-images` (CLAUDE.md, method.md, TEMPLATE.md, verify hook) and
-`kube-ward/docs/method.md` (references §10).
+`stakater/hardened-images` (CLAUDE.md, `docs/method.md`, TEMPLATE.md, verify hook;
+references §10).
 
 ## Design
 - `CLAUDE.md`; `docs/{vision,method,roadmap,references}.md`; `docs/adr/ADR-001..007`;

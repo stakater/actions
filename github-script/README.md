@@ -1,7 +1,7 @@
 # github-script
 
 Vendored copy of [`actions/github-script`](https://github.com/actions/github-script) at `v9.0.0` (exact commit in [`UPSTREAM`](UPSTREAM)).
-Replaces `actions/github-script` in Stakater workflows (SA-9916). Inputs and outputs are exactly upstream's: see
+Replaces `actions/github-script` in Stakater workflows. Inputs and outputs are exactly upstream's: see
 [`action.yml`](action.yml) and the upstream README for that tag. Runtime: `node24`, as upstream
 declares. Only `action.yml`, `dist/` and the licence are copied; nothing here is edited by hand.
 

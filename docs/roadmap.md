@@ -10,11 +10,10 @@ Stories are the unit of delivery. Each one must serve `docs/vision.md`.
   progress** → **✅ Done** (Done line met, checks green, planning doc linked). Nothing
   moves from Draft to In progress without explicit approval.
 - **One story at a time**, end to end. The full method: [method.md](method.md).
-- Jira: epic SA-9816 (Hardened Actions), story SA-9916 (this repository).
 
 ## Phase 0 — method, decisions and the first actions
 
-**Story DX.1 — the method and the decisions are written down** 🔨 *(merged #1 (1dc7b72), #7 (26741d1); reviewed ⚠️ see note; approved by the owner 2026-12-04: "follow the same strategy as kube-ward and other repos"; planning: [dx1-method](planning/dx1-method.md))*
+**Story DX.1 — the method and the decisions are written down** 🔨 *(merged #1 (1dc7b72), #7 (26741d1); reviewed ⚠️ see note; approved by the owner 2026-12-04: "follow the same strategy as our other repos"; planning: [dx1-method](planning/dx1-method.md))*
 *As a maintainer or a cold agent session, I want the method, vision, roadmap and ADRs
 in the repo, so that nobody builds from unreviewed decisions or chat history.*
 - **Done:** `CLAUDE.md`, `docs/method.md`, `docs/vision.md`, this roadmap,
@@ -98,11 +97,11 @@ can pin a SHA that means something.*
 - **Done:** `docs/releasing.md`; `CHANGELOG.md` section for v0.1.0; the GitHub release
   exists on a commit of `main` after A.1–A.6 merged.
 
-**Story M.1 — Reloader and Reloader Enterprise use only `stakater/actions`** 📝 Draft *(Jira SA-9915)*
+**Story M.1 — Reloader and Reloader Enterprise use only `stakater/actions`** 📝 Draft
 *As the Reloader team, I want our workflows to call only these actions, so that the
 first product meets ADR-002.*
 - **Done:** no third-party `uses:` in stakater/Reloader (master, v2) and
-  stakater-ab/reloader-enterprise; their pipelines are green; the inline build cache
+  the private Reloader Enterprise release repository; their pipelines are green; the inline build cache
   is gone; goreleaser is pinned instead of `latest`.
 
 **Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** 📝 Draft
@@ -110,11 +109,11 @@ first product meets ADR-002.*
   payloads in `publish_operator_image_and_bundle.yaml` are rewritten as JSON; the
   BuildKit v0.10.6 pin is dropped.
 
-**Story M.3 — the remaining repositories, product repositories first** 📝 Draft *(Jira SA-9826)*
+**Story M.3 — the remaining repositories, product repositories first** 📝 Draft
 
 **Story E.1 — egress control without a third-party action** 📝 Draft
 *As the owner, I want to limit where CI jobs can connect, so that a compromised step
-cannot send secrets out.* Needs an ADR first: SA-9821 planned StepSecurity
+cannot send secrets out.* Needs an ADR first: the hardening plan named StepSecurity
 harden-runner, which is third-party and conflicts with ADR-002.
 
 **Story Q.1 — the outer audit runs on a schedule** 📝 Draft
@@ -151,7 +150,7 @@ What the reviewers left as non-blocking:
 - **create-pull-request:** when a URL is refused only for carrying credentials, the
   redacted message looks like a match; say "(credentials in URL)". The token-as-header
   path is untested against a real git server.
-- **ghcr-cleanup:** never run against real GHCR. Its first real use (reloader-enterprise
+- **ghcr-cleanup:** never run against real GHCR. Its first real use (Reloader Enterprise
   unpublish) starts with `dry-run: true`, with `owner`/`package` set explicitly.
 - **vendor.sh:** the `vendored:` date in UPSTREAM is not verified (metadata only).
 - **Renovate:** the config has not been run through `renovate-config-validator` or seen
@@ -165,5 +164,5 @@ What the reviewers left as non-blocking:
 - Private vulnerability reporting on (SECURITY.md links to it).
 - Turn on immutable releases and add a `v*` tag ruleset (block update and delete)
   before the first release (`docs/releasing.md`).
-- Org-level allow-list "only `stakater/*` actions" in both organisations (SA-9822),
+- Org-level allow-list "only `stakater/*` actions" in both organisations,
   after M.1–M.3.
