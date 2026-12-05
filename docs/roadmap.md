@@ -80,7 +80,7 @@ Direction set by the owner on 2026-12-05: standardize first, then migrate every 
 to the standard, and enforce it with no bypass. Evidence:
 [ci-survey-2026-12-05](evidence/ci-survey-2026-12-05.md).
 
-**Story ST.0 — prove a standard workflow can use this repository's actions at its own commit** 📝 Draft *(spike for ADR-008 §5)*
+**Story ST.0 — prove a standard workflow can use this repository's actions at its own commit** 🔨 *(spike for ADR-008 §5; approved by the owner 2026-12-05: "go … start ST.0"; planning: [st0-own-commit](planning/st0-own-commit.md))*
 *As the author of the standard workflows, I want a called workflow to check out this
 repository at its own commit and run its actions from there, so that workflows and
 actions are always reviewed and released together.*
