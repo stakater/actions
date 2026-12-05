@@ -40,8 +40,9 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 | `dataaxiom/ghcr-cleanup-action` | `ghcr-cleanup` | set `owner` and `package` explicitly; **first run with `dry-run: true`** |
 | `SonarSource/sonarqube-scan-action` | — none yet | decide: drop it (it runs with `continue-on-error` today) or add an installer |
 
-Every `setup-*` action accepts only the versions in its checksum table and fails on any
-other (add the version with `/bump-tool`). Each action's README lists its inputs, outputs, and what it deliberately does not
+Every tool installer accepts only the versions in its checksum table and fails on any
+other (add the version with `/bump-tool`); `setup-go` also accepts a bare minor that
+resolves within go.dev's releases. Each action's README lists its inputs, outputs, and what it deliberately does not
 support. If a caller needs an input that is missing, add it here (`/add-action` or a
 change to the action), never fall back to the third-party action.
 

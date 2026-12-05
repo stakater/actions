@@ -31,9 +31,12 @@ documentation, not tried. Check them in the UI, and test on one repository first
   workflows under "Allow OWNER, and select non-OWNER…". So in `stakater` the policy
   cannot exclude, for example, `stakater/.github`'s own composite actions (which still
   use third-party actions today). Allow no non-`stakater` actions (untick "actions
-  created by GitHub" and "verified creators", list no patterns), and then either migrate
-  those composites into this repository (M.2) or block them with a `!` pattern
-  (`!stakater/.github/*@*`). ⚠️ Blocking your own organisation with `!` is untested.
+  created by GitHub" and "verified creators", list no patterns), and **migrate those
+  composites first** (M.2: into this repository, or rewritten without third-party
+  actions). Do not try to `!`-block them: they live under `.github/actions/…` next to
+  the reusable workflows every repository calls, GitHub's documentation does not say
+  how `*` treats `/`, and a too-wide pattern would block those workflows and break
+  every caller. The order below already puts the switch after M.2.
 - In both: tick "Require actions to be pinned to a full-length commit SHA".
 
 Local actions (`uses: ./...`) are always allowed; they are code in the repository

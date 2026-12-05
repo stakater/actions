@@ -7,9 +7,11 @@ Actions vulnerabilities. What they do not cover is listed below, so nobody reads
 
 ## The layers
 
-⚠️ None of these is a merge gate yet: `main` requires no status check and no review,
-so a failing `make verify` does not block a merge. They are run on every PR and
-relied on by convention until branch protection requires them (owner step).
+⚠️ The CI checks (`make verify` and the test workflows) are not a merge gate yet: `main`
+requires no status check and no review, so a failing run does not block a merge.
+`make verify` runs on every PR; each action's test workflow runs only on PRs that touch
+that action (and before every release, `docs/releasing.md`). Immutable releases and the
+tag ruleset, by contrast, are enforced by GitHub.
 
 | Layer | Catches | Enforced by |
 |---|---|---|
@@ -43,9 +45,10 @@ relied on by convention until branch protection requires them (owner step).
   `main` and, with the release routine, tag a release. Requiring the `verify` check and
   a review on `main` closes this (owner step).
 - **sha256 only, no signature,** for helm, helm-unittest and kind (upstream publishes
-  GPG signatures or none) and for cosign itself.
+  GPG signatures or none), for cosign itself, and for the Go toolchain (`setup-go`
+  checks the sha256 go.dev publishes, plus a pinned table).
 - **A bad release reaches every caller who bumps to it**, with their token and secrets.
-  Callers review Renovate's bump PRs; immutable releases stop a release from changing
+  Callers should review Renovate's bump PRs; immutable releases stop a release from changing
   after the fact.
 - **The runner itself** (GitHub-hosted image, Docker, git, curl) is trusted.
 - **Callers' own workflows** are not checked by this repository: token permissions,
