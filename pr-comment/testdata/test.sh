@@ -41,7 +41,7 @@ ok "message when no status-specific one" "POST repos/acme/app/issues/7/comments 
 ok "cancelled falls back to message" "POST repos/acme/app/issues/7/comments \"${M}plain\"" \
   cancelled true "" add-pr-comment plain built broken
 ok "no repeats: updates the first marked comment (page 2)" "PATCH repos/acme/app/issues/comments/902 \"${C}new \`report\`\"" \
-  success false "" coverage-report 'new `report`'
+  success false "" coverage-report "new \`report\`"
 ok "no repeats, no marked comment yet: posts" "POST repos/acme/app/issues/7/comments \"${M}hi\"" \
   success false "" add-pr-comment hi
 ok "issue input wins over the event" "POST repos/acme/app/issues/12/comments \"${M}hi\"" \
