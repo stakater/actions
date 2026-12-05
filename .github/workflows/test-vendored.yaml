@@ -284,10 +284,80 @@ jobs:
           set -euo pipefail
           test "$OUTCOME" = failure
 
+  # actions/upload-pages-artifact is a composite (tar + upload-artifact) and is replaced by the
+  # same two steps in the caller (docs/migrating.md); this runs that recipe as written there.
+  # A real deploy is not run: this repository has no Pages site (an owner setting), so
+  # deploy-pages is shown to load and to refuse without the id-token permission.
+  pages:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+      - name: A site with a page, a subdirectory, a link, a dot file and a .git directory
+        run: |
+          set -euo pipefail
+          mkdir -p _site/sub _site/.git _site/.well-known
+          echo '<h1>hi</h1>' > _site/index.html
+          echo 'page' > _site/sub/page.html
+          echo 'secret' > _site/.env
+          echo 'x' > _site/.git/config
+          echo 'y' > _site/.well-known/z
+          echo 'linked' > linked.txt
+          ln -s "$PWD/linked.txt" _site/link.txt
+      # The recipe in docs/migrating.md, verbatim apart from the path.
+      - name: Package for Pages
+        env:
+          SITE: _site/
+        run: |
+          set -euo pipefail
+          tar --dereference --hard-dereference --directory "$SITE" -cvf "$RUNNER_TEMP/artifact.tar" \
+            --exclude=.git --exclude=.github --exclude='.[^/]*' .
+      - name: Assert the archive holds the pages, the link's content, and no dot files
+        run: |
+          set -euo pipefail
+          tar -tf "$RUNNER_TEMP/artifact.tar" | sort > got.txt
+          cat got.txt
+          printf '%s\n' ./ ./index.html ./link.txt ./sub/ ./sub/page.html | sort > want.txt
+          diff want.txt got.txt
+          test "$(tar -xOf "$RUNNER_TEMP/artifact.tar" ./link.txt)" = linked
+      - name: Upload the Pages artifact
+        uses: ./upload-artifact # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          name: github-pages-${{ github.run_attempt }}-${{ matrix.os }}
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+      - name: Negative - deploy without the id-token permission
+        id: noid
+        continue-on-error: true
+        uses: ./deploy-pages # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}-${{ matrix.os }}
+      - name: Assert it failed
+        env:
+          OUTCOME: ${{ steps.noid.outcome }}
+        run: |
+          set -euo pipefail
+          test "$OUTCOME" = failure
+
   # A negative case must fail for the stated reason, not just fail. continue-on-error hides the
   # message from later steps, so read each job's error annotations once the jobs are done.
   negative-reasons:
-    needs: [checkout, artifact-upload, artifact-download, github-script]
+    needs: [checkout, artifact-upload, artifact-download, github-script, pages]
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -323,4 +393,5 @@ jobs:
           check artifact-upload "No files were found with the provided path: does-not-exist/"
           check artifact-download "Artifact not found for name: does-not-exist-${RUN_ID}"
           check github-script "Unhandled error: Error: expected failure"
+          check pages 'Ensure GITHUB_TOKEN has permission "id-token: write".'
           exit "$failed"
