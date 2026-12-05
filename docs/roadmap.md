@@ -132,7 +132,7 @@ that the operator and docs pipelines need no third-party action.*
 - **Done:** the six actions merged with tests (negative cases asserting the reason), their
   tables covering every tool version callers pass today.
 
-**Story A.8 — the actions stakater/hardened-images still needs** 🔨 *(requested by the owner 2026-12-05, relayed by the hardened-images session; ⚠️ the owner's approval is not quoted here: confirm it on the story PR before the implementation PRs merge; planning: [a8-hardened-images-gaps](planning/a8-hardened-images-gaps.md))*
+**Story A.8 — the actions stakater/hardened-images still needs** 🔨 *(requested by the owner 2026-12-05, relayed by the hardened-images session; approved by the owner 2026-12-05, asked by the hardened-images session: "Yes: approve, merge, cut v0.3.0"; planning: [a8-hardened-images-gaps](planning/a8-hardened-images-gaps.md))*
 *As the maintainer of stakater/hardened-images, I want build provenance, the GitHub Pages
 deploy and the SARIF upload from `stakater/actions`, so that its workflows use no
 third-party action except where a third party's own rules forbid it (OpenSSF Scorecard).*

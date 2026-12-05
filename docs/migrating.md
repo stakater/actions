@@ -18,6 +18,7 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 |---|---|---|
 | `actions/checkout` | `checkout` (vendored v7.0.1) | read "Breaking changes for callers" in its README if you used v4/v5 |
 | `actions/upload-artifact` / `download-artifact` | `upload-artifact` (v7.0.2) / `download-artifact` (v8.0.2) | same; download now fails on a digest mismatch by default |
+| `actions/attest-build-provenance` | `attest` (vendored `actions/attest` v4.2.2, which the wrapper calls) | rename the action only; add `env: NODE_OPTIONS: --max-http-header-size=32768` on the step, as the wrapper did |
 | `actions/deploy-pages` | `deploy-pages` (vendored v5.0.1) | none |
 | `actions/upload-pages-artifact` | no action: a `run:` step, then `upload-artifact` (below) | it is a composite of exactly these two steps; see "GitHub Pages artifact" |
 | `actions/github-script` | `github-script` (v9.0.0) | `require('@actions/github')` no longer works; use the provided `github` |

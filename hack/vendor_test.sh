@@ -127,6 +127,14 @@ new_repo docker $'runs:\n  using: docker\n  image: Dockerfile' && publish docker
 expect_fail 'runs.using is "docker"' actions/docker v1 docker
 new_repo outside $'runs:\n  using: node24\n  main: index.js' && publish outside v1 annotated
 expect_fail 'runs.main is "index.js", want a file under dist/' actions/outside v1 outside
+# runs.main written "./dist/..." (actions/attest) is under dist/ too; "./" does not open a way out
+new_repo dotslash $'runs:\n  using: node24\n  main: ./dist/index.js' && publish dotslash v1 annotated
+"$vendor" actions/dotslash v1 dotslash >/dev/null || fail "./dist/index.js refused"
+ok
+new_repo dotslashout $'runs:\n  using: node24\n  main: ./index.js' && publish dotslashout v1 annotated
+expect_fail 'runs.main is "./index.js", want a file under dist/' actions/dotslashout v1 dotslashout
+new_repo dotslashdotdot $'runs:\n  using: node24\n  main: ./dist/../evil.js' && publish dotslashdotdot v1 annotated
+expect_fail 'runs.main is "./dist/../evil.js"' actions/dotslashdotdot v1 dotslashdotdot
 new_repo dotdot $'runs:\n  using: node24\n  main: dist/index.js\n  post: dist/../evil.js' && publish dotdot v1 annotated
 expect_fail 'runs.post is "dist/../evil.js"' actions/dotdot v1 dotdot
 new_repo flow '{runs: {using: node24, main: dist/index.js}, extra: [{uses: actions/cache@v4}]}' && publish flow v1 annotated
