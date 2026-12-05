@@ -1,2 +1,4 @@
-[{"id": 901, "body": "<!-- add-pr-comment:other -->\n\nsome other comment"},
- {"id": 905, "body": null}]
+[{"id": 901, "user": {"type": "Bot"}, "author_association": "NONE", "body": "<!-- add-pr-comment:other -->\n\nsome other comment"},
+ {"id": 900, "user": {"type": "User"}, "author_association": "CONTRIBUTOR", "body": "<!-- add-pr-comment:coverage-report -->\n\nplanted by an outsider"},
+ {"id": 904, "user": {"type": "User"}, "author_association": "NONE", "body": "<!-- add-pr-comment:planted -->\n\nplanted"},
+ {"id": 905, "user": {"type": "User"}, "author_association": "MEMBER", "body": null}]

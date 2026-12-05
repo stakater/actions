@@ -1,2 +1,2 @@
-[{"id": 902, "body": "<!-- add-pr-comment:coverage-report -->\n\nold report"},
- {"id": 903, "body": "<!-- add-pr-comment:coverage-report -->\n\na later duplicate"}]
+[{"id": 902, "user": {"type": "Bot"}, "author_association": "NONE", "body": "<!-- add-pr-comment:coverage-report -->\n\nold report"},
+ {"id": 903, "user": {"type": "User"}, "author_association": "MEMBER", "body": "<!-- add-pr-comment:coverage-report -->\n\na later duplicate"}]

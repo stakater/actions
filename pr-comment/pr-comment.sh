@@ -40,9 +40,11 @@ existing=""
 if [[ "$ALLOW_REPEATS" == "false" ]]; then
   comments=$(gh api --paginate "repos/${repo}/issues/${number}/comments?per_page=100") ||
     die "could not list the comments on #${number}; nothing posted"
-  # shortcut: anyone who can comment could plant the marker first; we then try to update theirs
-  # (it fails for lack of rights, or edits it). Filter by author if that ever matters.
-  existing=$(jq -rs --arg m "$marker" '[add // [] | .[] | select(.body // "" | contains($m)) | .id] | first // empty' <<<"$comments")
+  # Only a bot's or a repository member's comment is updated: a marker planted by an outsider
+  # is ignored (a new comment is posted instead).
+  existing=$(jq -rs --arg m "$marker" '[add // [] | .[]
+    | select(.user.type == "Bot" or (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")))
+    | select(.body // "" | contains($m)) | .id] | first // empty' <<<"$comments")
 fi
 
 # The body goes on stdin, not argv: a long report must not hit the argument size limit.

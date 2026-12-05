@@ -12,7 +12,7 @@ pr_event() { echo '{"pull_request":{"number":7}}' > "$GITHUB_EVENT_PATH"; }
 push_event() { echo '{"ref":"refs/heads/main"}' > "$GITHUB_EVENT_PATH"; }
 run() { # STATUS ALLOW_REPEATS ISSUE MESSAGE_ID MESSAGE [MESSAGE_SUCCESS MESSAGE_FAILURE]
   : > "$GH_LOG"
-  GH_TOKEN=test-token STATUS="$1" ALLOW_REPEATS="$2" ISSUE="$3" MESSAGE_ID="$4" MESSAGE="$5" \
+  GH_TOKEN="${TOKEN-test-token}" STATUS="$1" ALLOW_REPEATS="$2" ISSUE="$3" MESSAGE_ID="$4" MESSAGE="$5" \
     MESSAGE_SUCCESS="${6:-}" MESSAGE_FAILURE="${7:-}" "${here}/../pr-comment.sh" > "$out" 2>&1
 }
 ok() { # name expected-log -- run args
@@ -40,8 +40,10 @@ ok "message when no status-specific one" "POST repos/acme/app/issues/7/comments 
   success true "" add-pr-comment plain
 ok "cancelled falls back to message" "POST repos/acme/app/issues/7/comments \"${M}plain\"" \
   cancelled true "" add-pr-comment plain built broken
-ok "no repeats: updates the first marked comment (page 2)" "PATCH repos/acme/app/issues/comments/902 \"${C}new \`report\`\"" \
+ok "no repeats: updates the first marked comment by a member or bot (page 2)" "PATCH repos/acme/app/issues/comments/902 \"${C}new \`report\`\"" \
   success false "" coverage-report "new \`report\`"
+ok "no repeats: a marker planted by an outsider is not updated" "POST repos/acme/app/issues/7/comments \"<!-- add-pr-comment:planted -->\\n\\nhi\"" \
+  success false "" planted hi
 ok "no repeats, no marked comment yet: posts" "POST repos/acme/app/issues/7/comments \"${M}hi\"" \
   success false "" add-pr-comment hi
 ok "issue input wins over the event" "POST repos/acme/app/issues/12/comments \"${M}hi\"" \
@@ -66,7 +68,6 @@ GH_FAIL="commits/" \
   fails "failed commit lookup" "could not look up the pull request of commit no-pr; nothing posted" success true "" add-pr-comment hi
 pr_event
 GH_FAIL="--method POST" fails "failed post" "posting a comment on #7 failed" success true "" add-pr-comment hi
-if GH_TOKEN="" STATUS=success ALLOW_REPEATS=true ISSUE="" MESSAGE_ID=x MESSAGE=hi MESSAGE_SUCCESS="" MESSAGE_FAILURE="" \
-  "${here}/../pr-comment.sh" > "$out" 2>&1; then echo "FAIL empty token: succeeded"; exit 1; fi
-grep -qF "input token is empty" "$out" && echo "ok   empty token: input token is empty"
+GH_FAIL="--method PATCH" fails "failed update" "updating comment 902 on #7 failed" success false "" coverage-report hi
+TOKEN="" fails "empty token" "input token is empty" success true "" add-pr-comment hi
 echo "all pr-comment cases passed"
