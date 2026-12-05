@@ -112,6 +112,7 @@ Adding an action is a story (`docs/roadmap.md`, approved first, planning doc fro
 | [`check-semver-increased`](check-semver-increased/) | own | `aleoyakas/check-semver-increased-action` | Fail unless a version increased (#5) |
 | [`checkout`](checkout/) | vendored | `actions/checkout` | Check out a repository (#2) |
 | [`create-pull-request`](create-pull-request/) | own | `peter-evans/create-pull-request` | Commit changes to a branch and open/update a PR (#5) |
+| [`deploy-pages`](deploy-pages/) | vendored | `actions/deploy-pages` | Deploy a Pages artifact to GitHub Pages (A.8) |
 | [`docker-build-push`](docker-build-push/) | own | `docker/build-push-action` | buildx build/push with digest output; no cache inputs (#4) |
 | [`docker-login`](docker-login/) | own | `docker/login-action` | Log in to a registry, password via stdin (#4) |
 | [`download-artifact`](download-artifact/) | vendored | `actions/download-artifact` | Download a workflow artifact (#2) |
