@@ -139,6 +139,7 @@ Adding an action is a story (`docs/roadmap.md`, approved first, planning doc fro
 | [`setup-vale`](setup-vale/) | installer | `(wget in callers)` | Install Vale (#13) |
 | [`setup-yq`](setup-yq/) | installer | `mikefarah/yq` | Install yq (#6) |
 | [`slack-notify`](slack-notify/) | own | `8398a7/action-slack` | Post a job status to a Slack webhook (#5) |
+| [`upload-sarif`](upload-sarif/) | own | `github/codeql-action/upload-sarif` | Upload a SARIF file to code scanning (A.8) |
 | [`upload-artifact`](upload-artifact/) | vendored | `actions/upload-artifact` | Upload a workflow artifact (#2) |
 
 ## Security
