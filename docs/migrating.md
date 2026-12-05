@@ -1,0 +1,67 @@
+# Migrating a repository to `stakater/actions`
+
+For a Stakater repository whose workflows still use third-party actions. ADR-002 says
+they may use only `stakater/actions` (and reusable workflows from `stakater/.github`).
+
+## Pin
+
+```yaml
+- uses: stakater/actions/<name>@09de04add73747101087ba9f7e566860d064b91a # v0.1.0
+```
+
+Always the full commit SHA of a release, with the tag in a comment; Renovate's
+`github-actions` manager keeps both current. Release notes: `CHANGELOG.md`.
+
+## What replaces what
+
+| Third-party action | `stakater/actions` | What changes for the caller |
+|---|---|---|
+| `actions/checkout` | `checkout` (vendored v7.0.1) | read "Breaking changes for callers" in its README if you used v4/v5 |
+| `actions/upload-artifact` / `download-artifact` | `upload-artifact` (v7.0.2) / `download-artifact` (v8.0.2) | same; download now fails on a digest mismatch by default |
+| `actions/github-script` | `github-script` (v9.0.0) | `require('@actions/github')` no longer works; use the provided `github` |
+| `actions/setup-go` | `setup-go` | drop `cache:`, `cache-dependency-path:`, `check-latest:`; no version ranges; `GOTOOLCHAIN=local` is set |
+| `goreleaser/goreleaser-action` | `setup-goreleaser`, then `run: goreleaser …` | pin a version (no `latest`); `args:` becomes the `run:` line |
+| `docker/login-action` | `docker-login` | password must be one line |
+| `docker/setup-qemu-action` | `setup-qemu` | |
+| `docker/setup-buildx-action` | `setup-buildx` | a BuildKit image passed by tag (e.g. `driver-opts: image=moby/buildkit:v0.10.6`) is **refused**; use a digest or the default |
+| `docker/build-push-action` | `docker-build-push` | **remove `cache-from`/`cache-to`** (ADR-005); secrets as plain `id=value` lines |
+| `azure/setup-helm` | `setup-helm` | |
+| `d3adb5/helm-unittest-action` | `setup-helm-unittest`, then `run: helm unittest <charts>` | |
+| `mikefarah/yq` | `setup-yq`, then `run: yq …` | |
+| `sigstore/cosign-installer` | `setup-cosign` | |
+| `aquasecurity/trivy-action` | `setup-trivy`, then `run: trivy …` | scan flags move to the `run:` line |
+| curl-installed `kind` / `kubectl` | `setup-kind` / `setup-kubectl` | |
+| `8398a7/action-slack` | `slack-notify` | `custom_payload` must be strict JSON (it was evaluated as JavaScript) |
+| `peter-evans/repository-dispatch` | `repository-dispatch` | |
+| `peter-evans/create-pull-request` | `create-pull-request` | refuses base/default/protected branches; origin must be `https://github.com/<repo>` |
+| `anothrNick/github-tag-action` | `semver-tag` | `RELEASE_BRANCHES` dropped; `custom-tag` is always created |
+| `aleoyakas/check-semver-increased-action` | `check-semver-increased` | |
+| `stefanprodan/helm-gh-pages` | `helm-gh-pages` | Helm must be installed first (`setup-helm`) |
+| `dataaxiom/ghcr-cleanup-action` | `ghcr-cleanup` | set `owner` and `package` explicitly; **first run with `dry-run: true`** |
+| `SonarSource/sonarqube-scan-action` | — none yet | decide: drop it (it runs with `continue-on-error` today) or add an installer |
+
+Each action's README lists its inputs, outputs, and what it deliberately does not
+support. If a caller needs an input that is missing, add it here (`/add-action` or a
+change to the action), never fall back to the third-party action.
+
+## How to migrate one repository safely
+
+1. One PR per repository (and per release line: Reloader `master` and `v2` both).
+2. Replace each `uses:` from the table; apply the "what changes" column.
+3. Let the PR's CI exercise every workflow the PR touches. Workflows that only run on
+   `push`, `release` or `workflow_dispatch` (image publishing, chart publishing,
+   cleanup) do **not** run in the PR: run them once by hand on a test branch or tag
+   before merging, or merge and watch the next real run closely.
+4. Anything that deletes or publishes (`ghcr-cleanup`, `helm-gh-pages`,
+   `create-pull-request`, `semver-tag`) gets a first run with `dry-run: true` where the
+   action has one.
+5. The repository is only fully clean when the reusable workflows it calls in
+   `stakater/.github` are clean too (story M.2).
+
+## Status (2026-12-05)
+
+| Repository | Third-party actions left | Blocked by |
+|---|---|---|
+| stakater/Reloader (`master`, `v2`) | 18 kinds, all with a replacement | M.1 not started; `stakater/.github` `pull_request_doc_qa` (M.2) |
+| stakater-ab/reloader-enterprise | 14 kinds; SonarSource has no replacement | M.1; `stakater/.github` `release_template`, `pull_request_doc_qa` (M.2) |
+| stakater/.github | most of the org's actions | M.2 |

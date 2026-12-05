@@ -14,6 +14,10 @@ every change to what runs in our CI a reviewed PR in this repo.
 [`docs/method.md`](docs/method.md), [`docs/roadmap.md`](docs/roadmap.md) and the
 decisions in [`docs/adr/`](docs/adr/). Run every check with `make verify`.
 
+Adopting these actions: [migrating a repository](docs/migrating.md), [how they are
+tested and what that does not prove](docs/testing.md), [the security model](docs/security-model.md),
+and [enforcing "only `stakater/actions`"](docs/enforcement.md).
+
 ## Kinds of action
 
 | Kind | What it is | Example |
