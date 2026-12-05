@@ -40,10 +40,12 @@ ok "message when no status-specific one" "POST repos/acme/app/issues/7/comments 
   success true "" add-pr-comment plain
 ok "cancelled falls back to message" "POST repos/acme/app/issues/7/comments \"${M}plain\"" \
   cancelled true "" add-pr-comment plain built broken
-ok "no repeats: updates the first marked comment by a member or bot (page 2)" "PATCH repos/acme/app/issues/comments/902 \"${C}new \`report\`\"" \
+ok "no repeats: updates the first bot comment starting with the marker (page 2), not a member's" "PATCH repos/acme/app/issues/comments/902 \"${C}new \`report\`\"" \
   success false "" coverage-report "new \`report\`"
 ok "no repeats: a marker planted by an outsider is not updated" "POST repos/acme/app/issues/7/comments \"<!-- add-pr-comment:planted -->\\n\\nhi\"" \
   success false "" planted hi
+ok "no repeats: a marker a bot quoted mid-body is not updated" "POST repos/acme/app/issues/7/comments \"<!-- add-pr-comment:quoted -->\\n\\nhi\"" \
+  success false "" quoted hi
 ok "no repeats, no marked comment yet: posts" "POST repos/acme/app/issues/7/comments \"${M}hi\"" \
   success false "" add-pr-comment hi
 ok "issue input wins over the event" "POST repos/acme/app/issues/12/comments \"${M}hi\"" \

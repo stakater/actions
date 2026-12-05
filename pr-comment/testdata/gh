@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Test stub for gh. Serves two pages of comments on #7 (comment 902, a bot's on page 2, carries
-# the marker for message-id coverage-report; 900 and 904 are markers planted by outsiders), and the commit -> pull request lookup (commit
-# with-pr -> #9; any other commit -> none). Writes are appended to $GH_LOG as
+# Test stub for gh. Serves two pages of comments on #7: 902, a bot's on page 2, starts with the
+# marker for message-id coverage-report; 900 (a member's) and 904 (an outsider's) carry markers
+# but are not a bot's; 906 is a bot quoting a marker mid-body. Also serves the commit -> pull
+# request lookup (commit with-pr -> #9; any other commit -> none). Writes are appended to $GH_LOG as
 # "<METHOD> <path> <body>". GH_FAIL=<substring of the call> makes that call fail (HTTP 500).
 # shellcheck shell=bash
 set -euo pipefail

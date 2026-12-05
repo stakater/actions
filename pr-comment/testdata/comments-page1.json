@@ -1,4 +1,5 @@
-[{"id": 901, "user": {"type": "Bot"}, "author_association": "NONE", "body": "<!-- add-pr-comment:other -->\n\nsome other comment"},
- {"id": 900, "user": {"type": "User"}, "author_association": "CONTRIBUTOR", "body": "<!-- add-pr-comment:coverage-report -->\n\nplanted by an outsider"},
+[{"id": 901, "user": {"type": "Bot"}, "body": "<!-- add-pr-comment:other -->\n\nsome other comment"},
+ {"id": 900, "user": {"type": "User"}, "author_association": "MEMBER", "body": "<!-- add-pr-comment:coverage-report -->\n\nby a member, not a bot"},
  {"id": 904, "user": {"type": "User"}, "author_association": "NONE", "body": "<!-- add-pr-comment:planted -->\n\nplanted"},
- {"id": 905, "user": {"type": "User"}, "author_association": "MEMBER", "body": null}]
+ {"id": 906, "user": {"type": "Bot"}, "body": "> quoting: <!-- add-pr-comment:quoted -->"},
+ {"id": 905, "user": {"type": "User"}, "body": null}]

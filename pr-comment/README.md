@@ -33,7 +33,7 @@ Update one comment in place on every run (as the operator coverage report does):
 | `message-success` / `message-failure` | `''` | Comment text when `status` is `success` / `failure`; falls back to `message`. |
 | `status` | `job.status` | Picks the message. Any other value (`cancelled`, …) uses `message`. |
 | `message-id` | `add-pr-comment` | Written as a hidden marker `<!-- add-pr-comment:<id> -->` at the top of the comment. Letters, digits, `.` `_` `:` `-` only. |
-| `allow-repeats` | `false` | Exactly `true` or `false`. `true` always posts a new comment. `false` updates the first comment (oldest, all pages) containing the marker whose author is a bot or has `author_association` OWNER, MEMBER or COLLABORATOR, or posts one if there is none. |
+| `allow-repeats` | `false` | Exactly `true` or `false`. `true` always posts a new comment. `false` updates the first comment (oldest, all pages) written by a bot (`user.type` Bot; every caller comments as github-actions[bot]) whose body starts with the marker, or posts one if there is none. |
 | `issue` | `''` | Pull request number. Without it: the event's `pull_request.number` (or `issue.number`); on other events (push) the first pull request `GET /repos/{repo}/commits/{sha}/pulls` returns. If there is none, the action logs a notice and posts nothing (as upstream). |
 
 No outputs (no caller reads mshick's `comment-created`, `comment-updated`, `comment-id`).
@@ -58,11 +58,13 @@ Commenting on another repository. Bodies over 65,536 characters fail with HTTP 4
 
 ## Trust model and limits
 
-- A marker comment is only updated if a bot or a repository owner, member or collaborator wrote
-  it. A marker planted by anyone else is ignored and a new comment is posted.
+- A marker comment is only updated if a bot wrote it and its body starts with the marker. A
+  marker written by a person (member or not), or quoted mid-body by a bot, is ignored and a new
+  comment is posted.
 - `status` defaults to `${{ job.status }}`: with the caller step under a top-level `if: always()`,
   it is the job's status. A failure inside a composite action does not change `job.status`
-  (same as mshick).
+  (same as mshick). This comes from reading the runner source, not from a test: the test
+  covers only the success path.
 - The marker is mshick v3's exactly (`<!-- add-pr-comment:<id> -->`, a blank line, the message),
   so the first run after migrating updates the comment mshick wrote.
 - Tested only against a stub of `gh` (`testdata/`); no real API call is made in CI. The local
