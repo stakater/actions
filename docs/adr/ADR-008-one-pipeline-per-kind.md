@@ -53,13 +53,12 @@ artifacts in a known directory: a multi-platform OCI image layout (buildx
 `--output type=oci`), packaged charts, bundles, binaries; these are uploaded as workflow
 artifacts.
 
-A **separate publish job, on a fresh runner**, downloads only those artifacts, checks out
-this repository at the standard's own commit (§5), and then, in steps the repository
-cannot influence: generates the SBOM and provenance from the artifacts, gates on fixable
-HIGH/CRITICAL vulnerabilities, pushes (with `setup-oras` or an equivalent installer),
-and signs (cosign keyless). Repository code never runs in the job that holds the
-credentials, so it cannot change what is published or skip signing (nothing it writes to
-`$GITHUB_ENV`, `$GITHUB_PATH` or the workspace reaches that job).
+Separate jobs, on fresh runners, take over from there: one verifies the artifacts
+(SBOM, provenance, vulnerability gate) without credentials, and one publishes the verified
+digest and signs it, holding the credentials. Repository code never runs in a job that
+holds credentials. The requirements for this, from the threat model, are in
+`docs/threat-model-publishing.md` (P1–P10); the standard does not publish anything real
+until they are met (ST.1).
 
 ### 3. Publishing destinations are declared, not standardized
 Each repository declares where its artifacts go, as inputs of its thin caller: image
@@ -70,7 +69,8 @@ repository, both), image variants (for example a UBI variant), platforms (includ
 Destinations are chosen **from an allow-list in the standard**, not as free-form hosts:
 each allowed destination is bound to its own credential (GHCR to the GHCR credential,
 Docker Hub to the Docker Hub credential), so a repository cannot point a credential at a
-host it controls. Image names are checked against the repository's organisation.
+host it controls. Image and chart names are bound to the calling repository (threat model P3), so a
+repository cannot publish under another repository's name.
 
 Publishing credentials reach the publish job through its `environment:` (ADR-009 control
 2); only non-publishing values go through the caller's explicit `secrets:` mapping. Never

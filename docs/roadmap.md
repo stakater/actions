@@ -115,8 +115,10 @@ pipeline.*
 **Story ST.4 — the remaining kinds** 📝 Draft *(`docs`, `helm-chart`, `go-cli`, `node-app`, `container-image`, `terraform-*`; one story each when picked up)*
 - **Done:** each kind's standard here with tests and one repository migrated per kind.
 
-M.1 (Reloader) is delivered through ST.1; M.3 through ST.3 and ST.4; A.7's installers are
-building blocks of ST.3.
+M.1 (Reloader) is delivered through ST.1 for `v2`, then the frozen line; the Reloader
+Enterprise release repository stays an exception until a kind fits it. M.3 is delivered
+through ST.3 and ST.4. A.7's actions are building blocks of ST.1 (`setup-oras`), ST.3
+(operator installers) and ST.4 (`setup-vale`, `pr-comment`).
 
 **Story ST.5 — enforcement switched on** 📝 Draft *(owner steps for ADR-009 controls 1, 2, 4, 6)*
 - **Done:** ADR-009 controls in place in both organisations, in the order it gives; the

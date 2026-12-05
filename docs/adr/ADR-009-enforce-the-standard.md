@@ -27,11 +27,11 @@ Six controls, each closing what the previous one leaves open:
    the sunset date. Self-hosted runners at repository level are disabled.
 2. **Secrets and write access only reach the standard's publish job**: publishing
    credentials live in a **repository environment** (environments are per repository)
-   whose deployment policy allows only protected release tags, and only the standard's
-   publish job names that environment. GHCR is published with a credential from that
-   environment, not with `GITHUB_TOKEN`, and each package's "Actions access" for its own
-   repository is read-only, so a workflow on any branch cannot overwrite an image by
-   requesting `packages: write`. Repository admins can change environments, so control 5
+   whose deployment policy allows only protected release tags (and the protected default
+   branch for kinds that publish on merge), and only the standard's publish job names
+   that environment. Write tokens on unprotected branches are neutralised as the threat
+   model requires (P6: package access not inherited and read-only, `gh-pages` and release
+   tags protected, immutable releases). Repository admins can change environments, so control 5
    audits them. ⚠️ Plan limits: deployment policies work in every public repository; in
    private repositories environment secrets and policies need Pro, Team or Enterprise, and
    required reviewers on environments need Enterprise.
@@ -60,7 +60,8 @@ Six controls, each closing what the previous one leaves open:
    package Actions access, exceptions not expired)
    and opens an issue per violation, so a new repository or a disabled ruleset is visible
    within a day.
-6. **The keyholders are known**: the rulesets' bypass list is empty; organisation owners
+6. **The keyholders are known**: the rulesets' only bypass actor is the release GitHub App
+   the standard publishes with (threat model P6); organisation owners
    are the only remaining keyholders, and their changes to policies and rulesets are
    recorded and reviewed (owner step).
 
