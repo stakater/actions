@@ -99,11 +99,19 @@ first product meets ADR-002.*
   is gone; goreleaser is pinned instead of `latest`.
 
 **Story A.7 — the actions `stakater/.github` needs** 👍 *(approved 2026-12-05 with M.2; planning: [m2-dotgithub](planning/m2-dotgithub.md))*
-*As the maintainer of the shared workflows, I want `pr-comment`, `download-run-artifact`,
-`setup-uv`, `setup-preflight`, `setup-oras` and `setup-vale`, so that M.2 needs no
-third-party action.*
-- **Done:** the six actions merged with tests (negative cases asserting the reason) and
-  released as v0.2.0.
+*As the maintainer of the shared workflows, I want `pr-comment`, `setup-preflight`,
+`setup-operator-sdk`, `setup-opm`, `setup-oras` and `setup-vale`, so that M.2 needs no
+third-party action.* (Scope corrected by the plan review: `setup-uv` and
+`download-run-artifact` are replaced by inline shell, ADR-003.)
+- **Done:** the six actions merged with tests (negative cases asserting the reason),
+  their tables covering every tool version callers pass today.
+
+**Story A.8 — the shared composite actions move into `stakater/actions`** 📝 Draft *(owner decision 1 in [m2-dotgithub](planning/m2-dotgithub.md))*
+*As a caller of the operator workflows, I want the 10 composite actions now loaded from
+`stakater/.github` at `@main` to be versioned, tested actions here, so that a pinned
+caller never runs untested composite changes.*
+- **Done:** the 10 actions here with tests; `stakater/.github` pins them by SHA; released
+  as v0.2.0 together with A.7.
 
 **Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** 🔨 *(approved by the owner 2026-12-05: "we start with adding to stakater/.github first"; planning: [m2-dotgithub](planning/m2-dotgithub.md))*
 - **Done:** no third-party `uses:` in stakater/.github; the JavaScript-style Slack
@@ -117,10 +125,15 @@ third-party action.*
 cannot send secrets out.* Needs an ADR first: SA-9821 planned StepSecurity
 harden-runner, which is third-party and conflicts with ADR-002.
 
-**Story S.1 — the CI checks become merge gates** 📝 Draft *(owner step)*
-*As the owner, I want `main` to require the `verify` check, the test workflows of the
-changed actions, and one approving review (with CODEOWNERS), so that no layer in
-`docs/security-model.md` is "convention only" because of a missing gate.*
+**Story S.1 — the CI checks become merge gates** 📝 Draft
+*As the owner, I want `main` to require the `verify` check, the tests of the changed
+actions, and one approving review, so that no layer in `docs/security-model.md` is
+"convention only" because of a missing gate.*
+- Agent: an always-running aggregator job that passes only when the path-filtered test
+  workflows that ran passed (a required check that never runs leaves PRs stuck); a
+  CODEOWNERS file once the owner names the team.
+- Owner: branch protection requiring `verify`, the aggregator and one review (this is the
+  CODEOWNERS / review bullet in "Human steps" below).
 
 **Story S.2 — the 7-day cooldown is checked, not remembered** 📝 Draft
 *`hack/check-cooldown.sh` reads every pinned version (installer tables, `action.yml`
@@ -135,14 +148,16 @@ API, or `cache-from`/`cache-to` in an action or script, with a test that it fail
 *Verify their GPG signatures against maintainer keys pinned in the repository, so they
 are no longer sha256-only.*
 
-**Story S.5 — release provenance callers can verify** 📝 Draft
-*Each release gets a signed build-provenance attestation (`gh attestation`) for the
-tagged commit's source archive, and `docs/releasing.md` gives the verify command.*
+**Story S.5 — callers verify a release** 📝 Draft
+*Immutable releases already carry a signed release attestation (`gh release verify
+v0.1.0 -R stakater/actions` passes). `docs/releasing.md` and `docs/migrating.md` give
+callers that command, and the release routine runs it as its last check.*
 
 **Story Q.1 — the outer audit runs on a schedule** 📝 Draft
 *As the owner, I want a scheduled check that every pinned tool and vendored action has
 no known advisory (OSV/trivy against the pinned versions) and is not overdue for an
-update, that zizmor's online audits pass, that the OpenSSF Scorecard is published, and
+update, that zizmor's online audits pass, that the OpenSSF Scorecard CLI runs (publishing it
+needs `ossf/scorecard-action`, a third-party action: an ADR exception first), and
 that callers pin a current release, so that "verified" stays true after merge.*
 
 ## Follow-ups from the reviews (📝 Draft, none blocking)

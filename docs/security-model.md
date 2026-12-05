@@ -57,10 +57,15 @@ tag ruleset, by contrast, are enforced by GitHub.
 
 ## Closing the gaps
 
-Each "convention only" layer and each gap above has a story in `docs/roadmap.md`:
-S.1 (merge gates), S.2 (cooldown check), S.3 (no-cache check), S.4 (helm signatures),
-S.5 (release provenance), Q.1 (scheduled CVE re-scan, online zizmor, Scorecard),
-E.1 (egress control).
+Stories in `docs/roadmap.md` that close a layer or a gap: S.1 (merge gates), S.2
+(cooldown check), S.3 (no-cache check), S.4 (helm signatures), S.5 (callers verify a
+release), Q.1 (scheduled CVE re-scan, online zizmor, Scorecard), E.1 (egress control).
+
+Gaps accepted for now, with no story: the vendored `dist/` bundles are not analysed
+(upstream is GitHub's own actions at a reviewed tag); cosign's own signature and the Go
+toolchain stay sha256-only; the GitHub-hosted runner is trusted; callers' own workflows
+are their responsibility (Jira SA-9820); a bad release reaches callers who bump (they
+review the bump; immutable releases stop later changes).
 
 ## Reporting
 
