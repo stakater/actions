@@ -15,8 +15,8 @@ rules from chat history, or breaks one without knowing it exists.
 - ADR-007: CI runs exactly `make verify`.
 
 ## Prior art
-`stakater/hardened-images` (CLAUDE.md, method.md, TEMPLATE.md, verify hook) and
-`hardened-images/docs/method.md` (references §10).
+`stakater/hardened-images` (CLAUDE.md, `docs/method.md`, TEMPLATE.md, verify hook;
+references §10).
 
 ## Design
 - `CLAUDE.md`; `docs/{vision,method,roadmap,references}.md`; `docs/adr/ADR-001..007`;

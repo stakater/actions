@@ -23,7 +23,7 @@ action is data plus bash: `<name>/action.yml`, its README, and a test workflow.
 
 **Who works here.** Stakater engineers and agents, under the method below, with a
 human approving each story. Callers: every Stakater repository with workflows, in both
-organisations (stakater, stakater-ab). 
+organisations (stakater, stakater-ab).
 
 ## Where the current state lives
 
@@ -80,11 +80,14 @@ or a check to make a failure go away.
 
 ## This repository is public
 
-Nothing internal goes into files, commit messages, PR descriptions or PR comments here:
+Nothing internal goes into files, commit messages, branch and tag names, release notes,
+issues, PR descriptions or PR comments here:
 no names of private repositories, customers or internal projects, no internal tracker
 keys, no details of private infrastructure. Describe them generically ("an internal
 caller", "a private release repository"). Public Stakater repositories (Reloader,
-`stakater/.github`, `hardened-images`) may be named. Check before every push.
+`stakater/.github`, `hardened-images`) may be named. Check before every push;
+`hack/check-public.sh` (in `make verify`) fails on anything that looks like an internal
+tracker key.
 
 ## Invariants — stop and flag before breaking one
 
@@ -146,8 +149,8 @@ Rules:
 - **ADRs never rewrite history (ADR-001).** Revise with the old version archived in
   `docs/adr/archive/`, or supersede. ADRs are accepted by PR review.
 - **Mark unverified facts with ⚠️** and say what would verify them.
-- **Commits:** one logical change; the message says what and why and cites the story,
-  ADR or Jira key. Feature branch, never `main`.
+- **Commits:** one logical change; the message says what and why and cites the story or
+  ADR. Feature branch, never `main`.
 - **Docs move with the change.** A change that leaves `README.md`, an action's README,
   `CHANGELOG.md` or this file stale is unfinished.
 - **Every user-visible change gets a line under `Unreleased` in `CHANGELOG.md`.**

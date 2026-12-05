@@ -97,7 +97,7 @@ can pin a SHA that means something.*
 - **Done:** `docs/releasing.md`; `CHANGELOG.md` section for v0.1.0; the GitHub release
   exists on a commit of `main` after A.1–A.6 merged.
 
-**Story M.1 — Reloader and Reloader Enterprise use only `stakater/actions`** 📝 Draft **
+**Story M.1 — Reloader and Reloader Enterprise use only `stakater/actions`** 📝 Draft
 *As the Reloader team, I want our workflows to call only these actions, so that the
 first product meets ADR-002.*
 - **Done:** no third-party `uses:` in stakater/Reloader (master, v2) and
@@ -109,7 +109,7 @@ first product meets ADR-002.*
   payloads in `publish_operator_image_and_bundle.yaml` are rewritten as JSON; the
   BuildKit v0.10.6 pin is dropped.
 
-**Story M.3 — the remaining repositories, product repositories first** 📝 Draft **
+**Story M.3 — the remaining repositories, product repositories first** 📝 Draft
 
 **Story E.1 — egress control without a third-party action** 📝 Draft
 *As the owner, I want to limit where CI jobs can connect, so that a compromised step
