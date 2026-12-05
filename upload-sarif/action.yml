@@ -1,0 +1,21 @@
+name: upload-sarif
+description: Upload one SARIF file to GitHub code scanning and wait for it to be processed (replaces github/codeql-action/upload-sarif).
+inputs:
+  sarif_file:
+    description: Path to one SARIF file (upstream's input name; a directory is not supported).
+    required: true
+  token:
+    description: Token allowed to upload to code scanning (security-events write).
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Upload the SARIF file
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        SARIF_FILE: ${{ inputs.sarif_file }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/upload-sarif.sh"

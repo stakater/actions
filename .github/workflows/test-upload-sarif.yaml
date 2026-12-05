@@ -1,0 +1,61 @@
+name: test-upload-sarif
+
+on:
+  pull_request:
+    paths: ['upload-sarif/**', '.github/workflows/test-upload-sarif.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # gh is a stub (upload-sarif/testdata) that records the upload and answers the processing
+      # status, so the real logic runs without touching code scanning.
+      - name: Every case against the stub (body, processing status, refusals with reasons)
+        run: |
+          set -euo pipefail
+          upload-sarif/testdata/test.sh
+
+      - name: Put the stub on PATH for the action runs
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/upload-sarif/testdata" >> "$GITHUB_PATH"
+          echo "GH_BODY=$RUNNER_TEMP/body.json" >> "$GITHUB_ENV"
+
+      - name: Upload through the action
+        uses: ./upload-sarif # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          token: test-token
+          sarif_file: upload-sarif/testdata/results.sarif
+      - name: A missing file fails the action
+        id: bad
+        continue-on-error: true
+        uses: ./upload-sarif # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          token: test-token
+          sarif_file: does-not-exist.sarif
+
+      - name: Assert
+        env:
+          BAD: ${{ steps.bad.outcome }}
+          SHA: ${{ github.sha }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          jq -e --arg sha "$SHA" --arg ref "$REF" '.commit_sha == $sha and .ref == $ref' "$RUNNER_TEMP/body.json"
+          jq -r .sarif "$RUNNER_TEMP/body.json" | base64 -d | gunzip | cmp - upload-sarif/testdata/results.sarif
+          test "$BAD" = failure
