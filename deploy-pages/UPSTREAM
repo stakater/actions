@@ -1,0 +1,4 @@
+repo: actions/deploy-pages
+tag: v5.0.1
+commit: 368f82528645a54fb793d4d04e342629a3f51346
+vendored: 2026-12-05

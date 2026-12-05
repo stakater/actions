@@ -7,6 +7,14 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 ## [Unreleased]
 
 ### Added
+- `attest`: vendored `actions/attest` v4.2.2; replaces `actions/attest-build-provenance`, a
+  composite wrapper around it. `hack/vendor.sh` now accepts `runs.main: ./dist/...` (A.8).
+- `deploy-pages`: vendored `actions/deploy-pages` v5.0.1. `actions/upload-pages-artifact` gets
+  no action: `docs/migrating.md` replaces it with a `tar` step and `upload-artifact` (A.8).
+
+## [0.2.0] - 2026-12-05
+
+### Added
 - Adoption docs: `docs/migrating.md` (what replaces what, how to migrate safely),
   `docs/testing.md`, `docs/security-model.md`, `docs/enforcement.md` (DX.3).
 - `harden-runner`: vendored `step-security/harden-runner` v2.23.0, for a per-job egress
@@ -47,5 +55,6 @@ changes for callers" section. Our own replacements implement only the inputs Sta
 callers use; most READMEs list what is not supported, and the action's `inputs:` are
 the complete list. Non-blocking follow-ups from the reviews are in `docs/roadmap.md`.
 
-[Unreleased]: https://github.com/stakater/actions/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/stakater/actions/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/stakater/actions/releases/tag/v0.2.0
 [0.1.0]: https://github.com/stakater/actions/releases/tag/v0.1.0

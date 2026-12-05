@@ -18,6 +18,9 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 |---|---|---|
 | `actions/checkout` | `checkout` (vendored v7.0.1) | read "Breaking changes for callers" in its README if you used v4/v5 |
 | `actions/upload-artifact` / `download-artifact` | `upload-artifact` (v7.0.2) / `download-artifact` (v8.0.2) | same; download now fails on a digest mismatch by default |
+| `actions/attest-build-provenance` | `attest` (vendored `actions/attest` v4.2.2, which the wrapper calls) | rename the action only; add `env: NODE_OPTIONS: --max-http-header-size=32768` on the step, as the wrapper did |
+| `actions/deploy-pages` | `deploy-pages` (vendored v5.0.1) | none |
+| `actions/upload-pages-artifact` | no action: a `run:` step, then `upload-artifact` (below) | it is a composite of exactly these two steps; see "GitHub Pages artifact" |
 | `actions/github-script` | `github-script` (v9.0.0) | `require('@actions/github')` no longer works; use the provided `github` |
 | `actions/setup-go` | `setup-go` | drop `cache:`, `cache-dependency-path:`, `check-latest:`; no version ranges; `GOTOOLCHAIN=local` is set |
 | `goreleaser/goreleaser-action` | `setup-goreleaser`, then `run: goreleaser …` | pin a version (no `latest`); `args:` becomes the `run:` line |
@@ -51,6 +54,31 @@ other (add the version with `/bump-tool`); `setup-go` also accepts a bare minor 
 resolves within go.dev's releases. Each action's README lists its inputs, outputs, and what it deliberately does not
 support. If a caller needs an input that is missing, add it here (`/add-action` or a
 change to the action), never fall back to the third-party action.
+
+## GitHub Pages artifact
+
+`actions/upload-pages-artifact` (v5) is a `tar` step and an `upload-artifact` step. A composite
+action here cannot call `upload-artifact` (ADR-002), so callers write both steps; this is the
+Linux form, tested in `test-vendored.yaml` (job `pages`):
+
+```yaml
+- name: Package for Pages
+  env:
+    SITE: _site/ # the directory upload-pages-artifact's `path` named
+  run: |
+    set -euo pipefail
+    tar --dereference --hard-dereference --directory "$SITE" -cvf "$RUNNER_TEMP/artifact.tar" \
+      --exclude=.git --exclude=.github --exclude='.[^/]*' .
+- uses: stakater/actions/upload-artifact@<sha> # vX.Y.Z
+  with:
+    name: github-pages
+    path: ${{ runner.temp }}/artifact.tar
+    retention-days: 1
+    if-no-files-found: error
+```
+
+Drop `--exclude='.[^/]*'` for upstream's `include-hidden-files: true`; a different
+`name` must be passed to `deploy-pages` as `artifact_name`.
 
 ## How to migrate one repository safely
 

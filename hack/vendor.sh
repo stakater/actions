@@ -17,7 +17,7 @@
 #     below only catches that for tags already vendored here; on a first vendor, review the diff.
 #   - a tag that points to a different commit than the one recorded in <dir>/UPSTREAM (tag moved
 #     upstream), unless --retag "<reason>", which records the reason in UPSTREAM.
-#   - anything but a node action whose main/pre/post live under dist/, any `uses` key, and
+#   - anything but a node action whose main/pre/post live under dist/ (a leading ./ is allowed), any `uses` key, and
 #     duplicate keys in action.yml (YAML parsers disagree on which one wins).
 #   - symlinks among the copied files.
 #
@@ -146,8 +146,8 @@ ruby -ryaml -e '
   abort "runs.main is missing" unless r["main"]
   %w[main pre post].each do |k|
     next unless r.key?(k)
-    p = r[k].to_s
-    abort "runs.#{k} is #{p.inspect}, want a file under dist/" unless p.start_with?("dist/") && !p.split("/").include?("..")
+    p = r[k].to_s.sub(%r{\A(\./)+}, "") # "./dist/x" is "dist/x" to the runner
+    abort "runs.#{k} is #{r[k].to_s.inspect}, want a file under dist/" unless p.start_with?("dist/") && !p.split("/").include?("..")
     abort "runs.#{k} #{p} does not exist" unless File.file?(File.join(ARGV[1], p))
   end
 ' "$src/$manifest" "$src" 2>"$tmp/yaml.err" || die "$repo@$tag $manifest refused: $(cat "$tmp/yaml.err")"
