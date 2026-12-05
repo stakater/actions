@@ -118,6 +118,7 @@ Adding an action is a story (`docs/roadmap.md`, approved first, planning doc fro
 | [`ghcr-cleanup`](ghcr-cleanup/) | own | `dataaxiom/ghcr-cleanup-action` | Delete GHCR package versions by tag, safely (#5) |
 | [`github-script`](github-script/) | vendored | `actions/github-script` | Run JavaScript against the GitHub API (#2) |
 | [`helm-gh-pages`](helm-gh-pages/) | own | `stefanprodan/helm-gh-pages` | Package charts and publish to a gh-pages index (#5) |
+| [`pr-comment`](pr-comment/) | own | `mshick/add-pr-comment` | Comment on a PR, or update the comment it posted (A.7) |
 | [`repository-dispatch`](repository-dispatch/) | own | `peter-evans/repository-dispatch` | Send a repository_dispatch event (#5) |
 | [`semver-tag`](semver-tag/) | own | `anothrNick/github-tag-action` | Compute and create the next semver tag (#5) |
 | [`setup-buildx`](setup-buildx/) | own | `docker/setup-buildx-action` | docker-container builder, BuildKit pinned by digest (#4) |

@@ -37,6 +37,7 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 | `anothrNick/github-tag-action` | `semver-tag` | env vars become inputs (`GITHUB_TOKEN` → `token`, `DEFAULT_BUMP` → `default-bump`, `WITH_V` → `with-v`, `CUSTOM_TAG` → `custom-tag`); `RELEASE_BRANCHES` dropped; `custom-tag` is always created |
 | `aleoyakas/check-semver-increased-action` | `check-semver-increased` | |
 | `stefanprodan/helm-gh-pages` | `helm-gh-pages` | Helm must be installed first (`setup-helm`) |
+| `mshick/add-pr-comment` | `pr-comment` | drop the `GITHUB_TOKEN` env (mshick never read it); leave `token` at its default `github.token`, which is what mshick used; where the PR number came from another step (coverage), pass it as `issue` |
 | `dataaxiom/ghcr-cleanup-action` | `ghcr-cleanup` | set `owner` and `package` explicitly; **first run with `dry-run: true`** |
 | `SonarSource/sonarqube-scan-action` | — none yet | decide: drop it (it runs with `continue-on-error` today) or add an installer |
 

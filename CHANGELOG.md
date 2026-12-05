@@ -9,6 +9,8 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 ### Added
 - Adoption docs: `docs/migrating.md` (what replaces what, how to migrate safely),
   `docs/testing.md`, `docs/security-model.md`, `docs/enforcement.md` (DX.3).
+- `pr-comment`: comment on a pull request or update one marked comment; replaces
+  `mshick/add-pr-comment` (A.7).
 
 ## [0.1.0] - 2026-12-04
 
