@@ -73,7 +73,9 @@ Repositories that download build files from `stakater/.github` at build time mig
 before its CI content is removed.
 
 ## Consequences
-- \+ One way, one audit point, and no way around it short of an organisation owner.
+- \+ One way, one audit point, and no way around it short of an organisation owner, or a repository admin within the audit
+  window (threat model P8), or a workflow on an unprotected branch of a public repository
+  that runs without credentials or write access.
 - \+ Exceptions are visible, owned and expire.
 - − Publishing secrets move into environments; release workflows need those environments
   configured per repository (automatable).
@@ -82,4 +84,4 @@ before its CI content is removed.
 ## Open questions (owner decisions)
 1. **GitHub plan** for both organisations (decides control 4's strength), and whether both
    sit in one enterprise.
-2. **Who is the platform team** (required reviewers; bypass list stays empty).
+2. **Who is the platform team** (required reviewers; bypass actors limited to the standard's release identity (threat model P6)).
