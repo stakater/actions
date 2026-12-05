@@ -29,19 +29,17 @@ Replaces: [`redhat-actions/openshift-tools-installer`](https://github.com/redhat
 
 ## Pinned versions
 
-Versions in the table: `1.23.0`, `1.21.0`, `1.19.1`, `1.19.0` (the last three are what Stakater operator repositories pass
-as `PREFLIGHT_VERSION` today). An unknown version, or an arch other than amd64/arm64, fails with
+Versions in the table: `1.23.0`, `1.21.0`, `1.19.1`, `1.19.0`, `1.11.1`. `1.21.0`, `1.19.1` and `1.19.0` are what
+Stakater operator repositories pass as `PREFLIGHT_VERSION` today; `1.11.1` is that input's default in
+`stakater/.github`'s `publish_operator_image_and_bundle.yaml`. An unknown version, or an arch other than amd64/arm64, fails with
 `add its checksum to setup-preflight/install.sh`.
-
-Not in the table: `1.11.1`, the `PREFLIGHT_VERSION` default of `stakater/.github`'s
-`publish_operator_image_and_bundle.yaml`. Its release predates GitHub's asset digests, so there is no second source to
-cross-check a checksum against; that default has to move to a version in the table when the workflow migrates (M.2).
 
 Download: `https://github.com/redhat-openshift-ecosystem/openshift-preflight/releases/download/<v>/preflight-linux-{amd64,arm64}` (a bare binary).
 
-Checksums: preflight publishes **no checksums file**. Each pinned sha256 is the digest GitHub recorded when the asset was
-uploaded (`hack/update-checksum.sh`), cross-checked by hand (2026-12-05) against the binary inside the container image the
-release asset is extracted from: `quay.io/opdev/preflight:<v>` was verified with `cosign verify` against the identity
+Checksums: preflight publishes **no checksums file**. Each pinned sha256 is the hash of the binary inside the container
+image the release asset is extracted from, checked by hand (2026-12-05) to equal the digest GitHub recorded when the
+asset was uploaded (`hack/update-checksum.sh`); `1.11.1` predates those digests, so for it the signed image is the only
+source (its release assets hash to the same values). The image check: `quay.io/opdev/preflight:<v>` was verified with `cosign verify` against the identity
 `https://github.com/redhat-openshift-ecosystem/openshift-preflight/.github/workflows/build-multiarch.yml@refs/tags/<v>`
 (issuer `https://token.actions.githubusercontent.com`), and `/usr/local/bin/preflight` from its `linux/amd64` and
 `linux/arm64` manifests hashed to the same value for every version in the table.

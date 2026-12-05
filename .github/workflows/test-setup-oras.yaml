@@ -112,3 +112,13 @@ jobs:
           cp setup-oras/install.sh "$RUNNER_TEMP/other-key/install.sh"
           cp setup-operator-sdk/keys.asc "$RUNNER_TEMP/other-key/keys.asc"
           expect_fail "signature check failed for oras_" "$RUNNER_TEMP/other-key/install.sh"
+          # tampered download: the signed file lists the pinned sha256, but the bytes served differ
+          mkdir -p "$RUNNER_TEMP/fakebin"
+          cat > "$RUNNER_TEMP/fakebin/curl" <<'FAKE'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          /usr/bin/curl "$@"
+          for a in "$@"; do case "$a" in */oras_*_linux_*.tar.gz) if [ -f "$a" ]; then echo tampered > "$a"; fi ;; esac; done
+          FAKE
+          chmod +x "$RUNNER_TEMP/fakebin/curl"
+          expect_fail "sha256 mismatch for oras_" setup-oras/install.sh PATH="$RUNNER_TEMP/fakebin:$PATH"

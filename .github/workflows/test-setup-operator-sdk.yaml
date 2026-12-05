@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
-        version: [v1.42.3, v1.41.0, v1.26.0, 1.26.0]
+        version: [v1.42.3, v1.41.1, v1.41.0, v1.40.0, v1.37.0, v1.26.0, 1.26.0]
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -112,3 +112,13 @@ jobs:
           cp setup-operator-sdk/install.sh "$RUNNER_TEMP/other-key/install.sh"
           cp setup-oras/keys.asc "$RUNNER_TEMP/other-key/keys.asc"
           expect_fail "signature check failed for checksums.txt of operator-sdk" "$RUNNER_TEMP/other-key/install.sh"
+          # tampered download: the signed file lists the pinned sha256, but the bytes served differ
+          mkdir -p "$RUNNER_TEMP/fakebin"
+          cat > "$RUNNER_TEMP/fakebin/curl" <<'FAKE'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          /usr/bin/curl "$@"
+          for a in "$@"; do case "$a" in */operator-sdk_linux_*) if [ -f "$a" ]; then echo tampered > "$a"; fi ;; esac; done
+          FAKE
+          chmod +x "$RUNNER_TEMP/fakebin/curl"
+          expect_fail "sha256 mismatch for operator-sdk_linux_" setup-operator-sdk/install.sh PATH="$RUNNER_TEMP/fakebin:$PATH"
