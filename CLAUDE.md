@@ -23,7 +23,7 @@ action is data plus bash: `<name>/action.yml`, its README, and a test workflow.
 
 **Who works here.** Stakater engineers and agents, under the method below, with a
 human approving each story. Callers: every Stakater repository with workflows, in both
-organisations (stakater, stakater-ab). Jira: epic SA-9816, story SA-9916.
+organisations (stakater, stakater-ab). 
 
 ## Where the current state lives
 
@@ -78,6 +78,14 @@ changing a rule, an ADR or the CI, needs a story.
 If the hook reports a failure, fix it before doing anything else. Do not edit the hook
 or a check to make a failure go away.
 
+## This repository is public
+
+Nothing internal goes into files, commit messages, PR descriptions or PR comments here:
+no names of private repositories, customers or internal projects, no internal tracker
+keys, no details of private infrastructure. Describe them generically ("an internal
+caller", "a private release repository"). Public Stakater repositories (Reloader,
+`stakater/.github`, `hardened-images`) may be named. Check before every push.
+
 ## Invariants — stop and flag before breaking one
 
 The ADR wins if this list and an ADR disagree.
@@ -107,8 +115,7 @@ The ADR wins if this list and an ADR disagree.
 - **Cutting a release is outward-facing** (callers' Renovate picks it up). Only with
   explicit authorization.
 - **Repository and organisation settings are human steps**: branch protection,
-  CODEOWNERS teams, private vulnerability reporting, the org-level actions allow-list
-  (SA-9822). Say what is needed; do not attempt them.
+  CODEOWNERS teams, private vulnerability reporting, the org-level actions allow-list. Say what is needed; do not attempt them.
 - **Secrets by reference only.** Tests never use a real secret or a real external
   service; they use local fakes (ADR-007).
 - **Do not weaken a check to get a green run.** A failing gate is information.

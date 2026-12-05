@@ -2,7 +2,7 @@
 
 Registers QEMU `binfmt_misc` handlers on the runner so `docker buildx` can build and run images for
 other CPU architectures. Own replacement for
-[`docker/setup-qemu-action`](https://github.com/docker/setup-qemu-action) (SA-9916).
+[`docker/setup-qemu-action`](https://github.com/docker/setup-qemu-action).
 
 It runs `docker run --rm --privileged tonistiigi/binfmt@sha256:… --install <platforms>`, exactly the
 image upstream uses, but pinned by digest.
