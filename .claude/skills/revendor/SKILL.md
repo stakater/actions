@@ -1,6 +1,6 @@
 ---
 name: revendor
-description: Update a vendored action (checkout, upload-artifact, download-artifact, github-script) in stakater/actions to a new upstream release. Use when upstream releases, when a vendored action has a security advisory, or when asked to update one of them.
+description: Update a vendored action (checkout, upload-artifact, download-artifact, github-script, harden-runner) in stakater/actions to a new upstream release. Use when upstream releases, when a vendored action has a security advisory, or when asked to update one of them.
 ---
 
 # Re-vendor an upstream action

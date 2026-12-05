@@ -1,0 +1,4 @@
+repo: step-security/harden-runner
+tag: v2.23.0
+commit: aebdcf6156ab6691adf63218240e476564a1ed4c
+vendored: 2026-12-05
