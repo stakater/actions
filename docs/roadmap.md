@@ -122,7 +122,7 @@ rewritten. Enforcing egress (`block`) is not part of this story (see the action'
   at a release at least 7 days old, with `UPSTREAM`; `hack/vendor.sh` accepts the
   `step-security` owner (unit test) and still refuses others; ADR-003 revision 2 records
   why; `test-harden-runner.yaml` shows on amd64 and arm64 that the agent starts in `audit`
-  mode and that a bogus `egress-policy` fails for that reason; the README states the
+  mode and that a bogus `egress-policy` is reported (upstream does not fail the step); the README states the
   agent download's pin and what it does not verify; `docs/migrating.md`, `README.md` and
   `CHANGELOG.md` updated.
 

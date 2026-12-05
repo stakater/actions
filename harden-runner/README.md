@@ -87,7 +87,11 @@ all, the agent is still installed (the enterprise one, per the rule above).
   service must be active, `agent.status` written, and an outbound request must still succeed in
   `audit` mode;
 - `uses: ./harden-runner` with `egress-policy: audit` loads and its `main` and `post` steps pass;
-- `egress-policy: bogus` must fail with "egress-policy must be either audit or block".
+- `egress-policy: bogus` must print "egress-policy must be either audit or block". **It does not
+  fail the step**: upstream's `pre` always ends with `process.exit(0)`, so a mistyped policy logs an
+  error annotation and the agent is installed anyway. Check the policy spelling by hand.
+- confirmed in CI (2026-12-05): the runner warns "`pre` execution is not supported for local action";
+  the community agent (v0.18.1) was chosen for `stakater` and its checksum passed on both arches.
 
 ⚠️ ADR-007 deviation: these tests reach StepSecurity's API and download the real agent. The action
 is a client of that service; a fake would mean editing vendored code. `test-vendored.yaml`

@@ -72,13 +72,14 @@ changed only by a re-vendor we review.
   - the `pre` entry point (`node harden-runner/dist/pre/index.js`, inputs as `INPUT_*`)
     installs the agent in audit mode: `agent` service active, `agent.status` written, and
     an outbound request still succeeds (audit does not block). The pre entry is run
-    directly because the runner does not run `pre` for a local `./` action (⚠️ to confirm
-    in the first CI run), and callers will run it through `stakater/actions/...@sha`,
+    directly because the runner does not run `pre` for a local `./` action (confirmed in
+    CI 2026-12-05: "`pre` execution is not supported for local action"), and callers will run it through `stakater/actions/...@sha`,
     where it does run.
   - `uses: ./harden-runner` with `egress-policy: audit` loads and its main and post steps
     succeed.
-  - negative: `egress-policy: bogus` makes the pre step fail with "egress-policy must be
-    either audit or block".
+  - negative: `egress-policy: bogus` prints "egress-policy must be either audit or block".
+    First CI run (2026-12-05) showed the step does not fail (upstream's pre ends with
+    `process.exit(0)`), so the test pins "reason printed" and the README says so.
 - `test-vendored.yaml` (`hack/verify-vendored.sh`) re-vendors it on every PR.
 
 ## Human steps and outward-facing actions

@@ -51,7 +51,8 @@ jobs:
           systemctl is-active agent
           test -s /home/agent/agent.status
           cat /home/agent/agent.status
-          curl -fsS -o /dev/null https://api.github.com/zen
+          # github.com, not api.github.com: unauthenticated API calls from shared runner IPs get 403s
+          curl -fsS -o /dev/null https://github.com
 
       - name: Run ./harden-runner (main and post) in audit mode
         uses: ./harden-runner # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
@@ -59,7 +60,7 @@ jobs:
           egress-policy: audit
 
   bad-policy:
-    name: a bogus egress-policy fails on ${{ matrix.runner }}
+    name: a bogus egress-policy is reported on ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -79,21 +80,22 @@ jobs:
           git fetch -q --depth 1 origin "$SHA"
           git checkout -q FETCH_HEAD
 
-      - name: Negative - the pre step refuses egress-policy bogus, for that reason
+      # Upstream's pre step always ends with process.exit(0) (src/setup.ts), so a bogus policy does
+      # NOT fail the step: it prints the error and installs the agent anyway. This pins that
+      # behaviour, documented in harden-runner/README.md; if upstream starts failing, revisit.
+      - name: Negative - egress-policy bogus prints the reason (and, upstream, exits 0)
         env:
           INPUT_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           export GITHUB_STATE="$RUNNER_TEMP/harden-runner-state"
           : > "$GITHUB_STATE"
-          if env 'INPUT_EGRESS-POLICY=bogus' 'INPUT_DISABLE-TELEMETRY=false' 'INPUT_DISABLE-SUDO=false' \
+          rc=0
+          env 'INPUT_EGRESS-POLICY=bogus' 'INPUT_DISABLE-TELEMETRY=false' 'INPUT_DISABLE-SUDO=false' \
             'INPUT_DISABLE-SUDO-AND-CONTAINERS=false' 'INPUT_DISABLE-FILE-MONITORING=false' \
             'INPUT_USE-POLICY-STORE=false' 'INPUT_DEPLOY-ON-SELF-HOSTED-VM=false' \
-            node harden-runner/dist/pre/index.js > out.log 2>&1; then
-            cat out.log
-            echo "::error::egress-policy bogus was accepted"
-            exit 1
-          fi
+            node harden-runner/dist/pre/index.js > out.log 2>&1 || rc=$?
+          echo "pre step exit code: $rc (upstream exits 0)"
           # ::error:: is the runner's annotation command; strip its prefix so the expected line is
           # not reported as this step's failure.
           sed 's/^::error::/expected error: /' out.log
