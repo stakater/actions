@@ -14,7 +14,9 @@ Reloader Enterprise alone used 22 third-party action repositories.
   may use only:
   - actions from `stakater/actions`, referenced as
     `stakater/actions/<name>@<full commit sha> # vX.Y.Z`;
-  - reusable workflows from `stakater/.github`, pinned the same way;
+  - reusable workflows from `stakater/.github`, pinned the same way (⚠️ to be replaced
+    by the standard workflows in this repository once ADR-008 and ADR-009 are accepted;
+    ADR-002 is then revised);
   - local actions of the same repository (`./...`).
 - Nothing else, including GitHub-owned `actions/*` and `docker/*`: those are vendored
   or replaced here (ADR-003), so one rule covers everything.

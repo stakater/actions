@@ -74,6 +74,55 @@ binary runs in our CI.*
 - **Done:** each installs on amd64 and arm64, reports the right version, and fails on
   an unknown version and on a wrong checksum.
 
+## Phase 2 — one standard pipeline per kind (ADR-008, ADR-009)
+
+Direction set by the owner on 2026-12-05: standardize first, then migrate every repository
+to the standard, and enforce it with no bypass. Evidence:
+[ci-survey-2026-12-05](evidence/ci-survey-2026-12-05.md).
+
+**Story ST.0 — prove a standard workflow can use this repository's actions at its own commit** 📝 Draft *(spike for ADR-008 §5)*
+*As the author of the standard workflows, I want a called workflow to check out this
+repository at its own commit and run its actions from there, so that workflows and
+actions are always reviewed and released together.*
+- **Done:** a test caller repository runs a reusable workflow from a branch here; the log
+  shows the checked-out SHA equals the called workflow's commit, for a branch and for a
+  release tag; the result (or the fallback) is written into ADR-008.
+
+**Story ST.1 — the `go-service` standard, piloted on Reloader** 📝 Draft
+*As the Reloader team, I want one standard for a Go service, with build separated from
+publish and signing, SBOM and the vulnerability gate in the standard, so that Reloader
+(and every Go service after it) has no pipeline of its own.*
+- **Done:** `go-service` PR and release workflows and their extras here, with tests and
+  `docs/pipelines.md` (inputs, destinations, secrets naming, verify command); Reloader's
+  default branch `v2` holds thin callers only and has released through them, to its
+  current destinations unchanged; the frozen `v1` line follows in a second step. Needs
+  ADR-008 question 1 answered.
+
+**Story ST.2 — `pipeline-policy` check, in report mode** 📝 Draft
+*As the owner, I want a check that fails any repository whose workflows are not thin
+callers of its kind, with owned, expiring exceptions, so that the standard is
+enforceable (ADR-009 control 3).*
+- **Done:** the check and `exceptions.yaml` here with tests (it fails on each kind of
+  violation it claims to catch); run in report mode on the pilot.
+
+**Story ST.3 — the `go-operator` standard** 📝 Draft
+*As a team owning an operator, I want one standard including the OLM bundle, catalog and
+the optional certification, so that the largest group of repositories shares one
+pipeline.*
+- **Done:** the standard here with tests; one operator repository migrated as the pilot.
+
+**Story ST.4 — the remaining kinds** 📝 Draft *(`docs`, `helm-chart`, `go-cli`, `node-app`, `container-image`, `terraform-*`; one story each when picked up)*
+- **Done:** each kind's standard here with tests and one repository migrated per kind.
+
+M.1 (Reloader) is delivered through ST.1 for `v2`, then the frozen line; the Reloader
+Enterprise release repository stays an exception until a kind fits it. M.3 is delivered
+through ST.3 and ST.4. A.7's actions are building blocks of ST.1 (`setup-oras`), ST.3
+(operator installers) and ST.4 (`setup-vale`, `pr-comment`).
+
+**Story ST.5 — enforcement switched on** 📝 Draft *(owner steps for ADR-009 controls 1, 2, 4, 6)*
+- **Done:** ADR-009 controls in place in both organisations, in the order it gives; the
+  scheduled audit reports no violation outside `exceptions.yaml`.
+
 ## Phase 1 — releases and callers
 
 **Story A.7 — verified installers for the operator and docs tool chain, and `pr-comment`** 🔨 *(approved by the owner 2026-12-05 with M.1/M.2: "go for M.1, migrate Reloader to stakater actions but we start with adding to stakater/.github first"; re-confirmed by the owner after the M.2 reframe on 2026-12-05 ("yes A.7 still stands"); PRs #12, #13; planning: [a7-operator-installers](planning/a7-operator-installers.md))*
@@ -104,7 +153,7 @@ first product meets ADR-002.*
   the private Reloader Enterprise release repository; their pipelines are green; the inline build cache
   is gone; goreleaser is pinned instead of `latest`.
 
-**Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** 📝 Draft
+**Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** ⛔ to be superseded once ADR-008 is accepted *(2026-12-05: repositories move to the standard pipelines instead of `stakater/.github` being migrated as it is)*
 - **Done:** no third-party `uses:` in stakater/.github; the JavaScript-style Slack
   payloads in `publish_operator_image_and_bundle.yaml` are rewritten as JSON; the
   BuildKit v0.10.6 pin is dropped.
