@@ -162,6 +162,10 @@ What the reviewers left as non-blocking:
   path is untested against a real git server.
 - **ghcr-cleanup:** never run against real GHCR. Its first real use (reloader-enterprise
   unpublish) starts with `dry-run: true`, with `owner`/`package` set explicitly.
+- **harden-runner (Jira SA-9971):** the agent it downloads is pinned by sha256 in upstream's
+  code but not signature-verified, and StepSecurity's API picks which pinned agent runs;
+  `block` writes the Actions cache (ADR-005). Decide: accept and record, own the agent
+  install, or ask upstream. Vendor v2.24.0 with `/revendor` from 2026-12-09.
 - **vendor.sh:** the `vendored:` date in UPSTREAM is not verified (metadata only).
 - **Renovate:** the config has not been run through `renovate-config-validator` or seen
   opening a PR.

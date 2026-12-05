@@ -58,7 +58,7 @@ pair) were cross-checked against GitHub's recorded asset digests and the upstrea
 What this does **not** meet of ADR-004:
 
 - **No signature check.** GitHub build attestations exist for the agent assets; harden-runner does
-  not verify them, and we cannot add a check without editing vendored code.
+  not verify them, and we cannot add a check without editing vendored code (Jira SA-9971).
 - **The checksum table is upstream's**, inside the bundle, not a table this repository owns and
   cross-checks per bump. A re-vendor must re-run the cross-check above (`hack/update-checksum.sh
   step-security/agent <tag> <asset>`).
