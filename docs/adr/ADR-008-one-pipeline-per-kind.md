@@ -46,37 +46,58 @@ their pipelines as **exceptions** (ADR-009) until a kind fits them; each excepti
 owner and a date.
 
 ### 2. Build and publish are separate; the standard owns everything that needs a secret
-`make` targets **build and test only**, with a read-only token and no secrets: they
-produce artifacts (an OCI image layout or a `docker save` tarball per platform, packaged
-charts, bundles, binaries) in a known directory. The standard workflow then, in its own
-steps, logs in, pushes, signs (cosign keyless), attaches SBOM and provenance, and gates
-on fixable HIGH/CRITICAL vulnerabilities. A repository cannot change what is published or
-skip signing, because the code that holds the credentials is not in the repository.
+`make` targets **build and test only**, in a build job with a read-only token and no
+publishing credentials (scoped read-only credentials are passed only where a build needs
+them, for example private Go modules or authenticated base images). They produce
+artifacts in a known directory: a multi-platform OCI image layout (buildx
+`--output type=oci`), packaged charts, bundles, binaries; these are uploaded as workflow
+artifacts.
+
+A **separate publish job, on a fresh runner**, downloads only those artifacts, checks out
+this repository at the standard's own commit (§5), and then, in steps the repository
+cannot influence: generates the SBOM and provenance from the artifacts, gates on fixable
+HIGH/CRITICAL vulnerabilities, pushes (with `setup-oras` or an equivalent installer),
+and signs (cosign keyless). Repository code never runs in the job that holds the
+credentials, so it cannot change what is published or skip signing (nothing it writes to
+`$GITHUB_ENV`, `$GITHUB_PATH` or the workspace reaches that job).
 
 ### 3. Publishing destinations are declared, not standardized
 Each repository declares where its artifacts go, as inputs of its thin caller: image
-registries (GHCR, Docker Hub, both), chart destinations (OCI on GHCR, the gh-pages Helm
+destinations (GHCR, Docker Hub, both), chart destinations (OCI on GHCR, the gh-pages Helm
 repository, both), image variants (for example a UBI variant), platforms (including
 `linux/arm`). The standard publishes to exactly those, the same way for every repository.
-Credentials are passed explicitly by name, never `secrets: inherit`.
+
+Destinations are chosen **from an allow-list in the standard**, not as free-form hosts:
+each allowed destination is bound to its own credential (GHCR to the GHCR credential,
+Docker Hub to the Docker Hub credential), so a repository cannot point a credential at a
+host it controls. Image names are checked against the repository's organisation.
+
+Publishing credentials reach the publish job through its `environment:` (ADR-009 control
+2); only non-publishing values go through the caller's explicit `secrets:` mapping. Never
+`secrets: inherit`. Every caller input is treated as untrusted (passed through `env:`,
+validated), never interpolated into a script.
 
 ### 4. A repository holds thin callers only
-A thin caller contains only: `on:` (the triggers the kind documents), `concurrency:`,
+A thin caller contains only: `on:` (exactly the triggers the kind documents; anything
+else, such as an undocumented `pull_request_target` or `workflow_dispatch`, is
+rejected), `concurrency:`,
 `permissions:` on the calling job (exactly what the standard documents for that workflow;
 a called workflow cannot raise them), the `uses:` of a standard workflow pinned by full
 SHA, the inputs the standard declares, and an explicit `secrets:` mapping. No `run:`
-steps, no other `uses:`.
+steps, no other `uses:`, no job-level `if:` beyond what the kind documents.
 
 ### 5. How the standard workflows use this repository's actions
 Inside a reusable workflow called from another repository, `uses: ./x` resolves against
-the **caller's** checkout, so it cannot be used. Each standard workflow therefore checks
-out this repository at the exact commit of the workflow being run (the job's workflow
-SHA) into a private path and calls the actions from there by local path. The workflow
+the **caller's** checkout, so it cannot be used. Each standard job therefore fetches this
+repository with a plain `git fetch` (no checkout action, which would itself be a pinned
+reference) at `job.workflow_sha` from `job.workflow_repository` (GitHub's contexts for
+"the workflow file that defines the current job", which for a reusable workflow is that
+file), into a private path, and calls the actions from there by local path. The workflow
 and its actions always come from the same reviewed commit, with no self-pinning across
-releases. ⚠️ The context that exposes that SHA inside a called workflow must be proven in a
-test before ST.1 is built; if it is not available, the fallback is pinning
-`stakater/actions/<x>@<sha of the previous release>` (ADR-002 and `hack/check-uses.sh`
-then need a revision).
+releases. ⚠️ Documented but not yet tried: spike ST.0 proves it for a branch and a release
+tag before ST.1 is built. If it fails, the fallback is pinning
+`stakater/actions/<x>@<sha of the previous release>`, and ADR-002 and
+`hack/check-uses.sh` are revised.
 
 ### 6. The same rules for every kind
 - **Versioning:** a release is a tag matching the kind's documented pattern (`vX.Y.Z`,

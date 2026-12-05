@@ -25,26 +25,39 @@ Six controls, each closing what the previous one leaves open:
    always allowed by GitHub, so in each organisation every other repository that hosts
    workflows or actions (today the `.github` repositories) has its CI content removed at
    the sunset date. Self-hosted runners at repository level are disabled.
-2. **Secrets only reach the standard**: publishing credentials live in organisation or
-   repository **environments** that only the standard release workflows use and that
-   only run for protected tags; build targets get none (ADR-008 §2).
+2. **Secrets and write access only reach the standard's publish job**: publishing
+   credentials live in a **repository environment** (environments are per repository)
+   whose deployment policy allows only protected release tags, and only the standard's
+   publish job names that environment. GHCR is published with a credential from that
+   environment, not with `GITHUB_TOKEN`, and each package's "Actions access" for its own
+   repository is read-only, so a workflow on any branch cannot overwrite an image by
+   requesting `packages: write`. Repository admins can change environments, so control 5
+   audits them. ⚠️ Plan limits: deployment policies work in every public repository; in
+   private repositories environment secrets and policies need Pro, Team or Enterprise, and
+   required reviewers on environments need Enterprise.
 3. **Only thin callers** (`pipeline-policy`): a check, defined here, that fails if a
    repository's `.github/workflows/` contains anything but thin callers of its kind's
    standard (ADR-008 §4) pinned to a release of this repository, unless the repository is
    listed in `exceptions.yaml` here (owner, reason, expiry date; expired entries fail).
-4. **Nobody changes workflows outside review, on any branch**: organisation rulesets
-   require, on every repository, a pull request with a review by the platform team for
-   any change under `.github/` (required-reviewers rule), restrict pushes to
-   `.github/workflows/**` on all branches (push ruleset), protect release tags (tag
-   ruleset), and require `pipeline-policy` to pass. ⚠️ Running `pipeline-policy` from this
-   repository in every repository without their cooperation ("require workflows to pass")
-   is an Enterprise Cloud feature, and works only for `pull_request` events and across
-   repositories of matching visibility. On a plan without it, a required status check named
-   `pipeline-policy` can be produced by any workflow in the pull request, so on that plan
-   **the real control is the platform team's required review**; say so in every status
-   report.
+4. **Nobody changes workflows outside review**: organisation rulesets require, on the
+   default and release branches of every repository, a pull request with a review by the
+   platform team for any change under `.github/` (required-reviewers rule), protect release
+   tags (tag ruleset), and require `pipeline-policy` to pass. In private and internal
+   repositories a push ruleset also restricts `.github/workflows/**` on every branch.
+   **Push rulesets do not apply to public repositories**, so in a public repository a
+   workflow on another branch can still run: there the real controls are control 2 (no
+   credentials or write access outside the publish job's environment) and review.
+   ⚠️ "Require workflows to pass" (running `pipeline-policy` from this repository in every
+   repository without their cooperation) is an organisation ruleset rule; GitHub's
+   2025-06 changelog makes organisation rulesets available on Team, Free plans have none;
+   it supports `pull_request`, `pull_request_target` and `merge_group` events, across
+   repositories of matching visibility. Unconfirmed for these organisations until the plan
+   is known. Where it is unavailable, a required status check named `pipeline-policy` can
+   be produced by any workflow in the pull request, so **the real control is the platform
+   team's required review**; status reports say so.
 5. **Drift is found anyway**: a scheduled audit here scans every repository in both
-   organisations (all branches with workflows, rulesets present, exceptions not expired)
+   organisations (all branches with workflows, rulesets and environments as required,
+   package Actions access, exceptions not expired)
    and opens an issue per violation, so a new repository or a disabled ruleset is visible
    within a day.
 6. **The keyholders are known**: the rulesets' bypass list is empty; organisation owners

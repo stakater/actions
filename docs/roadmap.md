@@ -113,6 +113,10 @@ pipeline.*
 - **Done:** the standard here with tests; one operator repository migrated as the pilot.
 
 **Story ST.4 — the remaining kinds** 📝 Draft *(`docs`, `helm-chart`, `go-cli`, `node-app`, `container-image`, `terraform-*`; one story each when picked up)*
+- **Done:** each kind's standard here with tests and one repository migrated per kind.
+
+M.1 (Reloader) is delivered through ST.1; M.3 through ST.3 and ST.4; A.7's installers are
+building blocks of ST.3.
 
 **Story ST.5 — enforcement switched on** 📝 Draft *(owner steps for ADR-009 controls 1, 2, 4, 6)*
 - **Done:** ADR-009 controls in place in both organisations, in the order it gives; the
@@ -148,7 +152,7 @@ first product meets ADR-002.*
   stakater-ab/reloader-enterprise; their pipelines are green; the inline build cache
   is gone; goreleaser is pinned instead of `latest`.
 
-**Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** ⛔ superseded *(2026-12-05, by ADR-008: repositories move to the standard pipelines instead of `stakater/.github` being migrated as it is)*
+**Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** ⛔ to be superseded once ADR-008 is accepted *(2026-12-05: repositories move to the standard pipelines instead of `stakater/.github` being migrated as it is)*
 - **Done:** no third-party `uses:` in stakater/.github; the JavaScript-style Slack
   payloads in `publish_operator_image_and_bundle.yaml` are rewritten as JSON; the
   BuildKit v0.10.6 pin is dropped.

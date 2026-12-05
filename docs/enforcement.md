@@ -1,7 +1,8 @@
 # Enforcing "only `stakater/actions`" across the organisations
 
 ADR-002 says Stakater workflows may use only `stakater/actions`, reusable workflows from
-`stakater/.github`, and local `./` actions. A rule in a document is not enforcement.
+`stakater/.github`, and local `./` actions; once ADR-008/009 are accepted, reusable
+workflows come only from this repository too. A rule in a document is not enforcement.
 GitHub enforces it at the organisation level; this page says how, and in what order.
 
 ## The controls
@@ -23,8 +24,7 @@ documentation, not tried. Check them in the UI, and test on one repository first
   creators", and allow:
 
   ```
-  stakater/actions/*@*,
-  stakater/.github/.github/workflows/*@*
+  stakater/actions/*@*
   ```
 
 - **stakater**: GitHub always allows an organisation's own actions and reusable
@@ -46,7 +46,7 @@ itself.
 
 1. **Baseline**: list every `uses:` in every non-archived repository of both orgs
    (SA-9817). Today most of them are third-party.
-2. **Migrate** the shared reusable workflows first (`stakater/.github`, story M.2): one
+2. **Migrate** to the standard pipelines (ADR-008, stories ST.1–ST.4), pilot first: one
    change there reaches most repositories. Then product repositories (M.1 Reloader
    first, then M.3), following `docs/migrating.md`.
 3. **Audit mode**: before the switch, run the baseline again; any repository still
