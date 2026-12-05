@@ -26,21 +26,22 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 | `docker/setup-buildx-action` | `setup-buildx` | a BuildKit image passed by tag (e.g. `driver-opts: image=moby/buildkit:v0.10.6`) is **refused**; use a digest or the default |
 | `docker/build-push-action` | `docker-build-push` | **remove `cache-from`/`cache-to`** (ADR-005); secrets as plain `id=value` lines |
 | `azure/setup-helm` | `setup-helm` | |
-| `d3adb5/helm-unittest-action` | `setup-helm-unittest`, then `run: helm unittest <charts>` | |
+| `d3adb5/helm-unittest-action` | `setup-helm-unittest`, then `run: helm unittest <charts>` | `charts`/`flags`/`helm-version` inputs move to the `run:` line; `setup-helm` must run first |
 | `mikefarah/yq` | `setup-yq`, then `run: yq …` | |
-| `sigstore/cosign-installer` | `setup-cosign` | |
+| `sigstore/cosign-installer` | `setup-cosign` | `cosign-release` becomes `version`; only versions in the table (v3.1.6 today). reloader-enterprise pins cosign v2.4.0, so migrating moves its signing step to cosign v3 ⚠️ untested there |
 | `aquasecurity/trivy-action` | `setup-trivy`, then `run: trivy …` | scan flags move to the `run:` line |
 | curl-installed `kind` / `kubectl` | `setup-kind` / `setup-kubectl` | |
-| `8398a7/action-slack` | `slack-notify` | `custom_payload` must be strict JSON (it was evaluated as JavaScript) |
+| `8398a7/action-slack` | `slack-notify` | the `SLACK_WEBHOOK_URL` / `GITHUB_TOKEN` env vars become the `webhook-url` / `github-token` inputs; `custom_payload` becomes `custom-payload` and must be strict JSON (it was evaluated as JavaScript) |
 | `peter-evans/repository-dispatch` | `repository-dispatch` | |
 | `peter-evans/create-pull-request` | `create-pull-request` | refuses base/default/protected branches; origin must be `https://github.com/<repo>` |
-| `anothrNick/github-tag-action` | `semver-tag` | `RELEASE_BRANCHES` dropped; `custom-tag` is always created |
+| `anothrNick/github-tag-action` | `semver-tag` | env vars become inputs (`GITHUB_TOKEN` → `token`, `DEFAULT_BUMP` → `default-bump`, `WITH_V` → `with-v`, `CUSTOM_TAG` → `custom-tag`); `RELEASE_BRANCHES` dropped; `custom-tag` is always created |
 | `aleoyakas/check-semver-increased-action` | `check-semver-increased` | |
 | `stefanprodan/helm-gh-pages` | `helm-gh-pages` | Helm must be installed first (`setup-helm`) |
 | `dataaxiom/ghcr-cleanup-action` | `ghcr-cleanup` | set `owner` and `package` explicitly; **first run with `dry-run: true`** |
 | `SonarSource/sonarqube-scan-action` | — none yet | decide: drop it (it runs with `continue-on-error` today) or add an installer |
 
-Each action's README lists its inputs, outputs, and what it deliberately does not
+Every `setup-*` action accepts only the versions in its checksum table and fails on any
+other (add the version with `/bump-tool`). Each action's README lists its inputs, outputs, and what it deliberately does not
 support. If a caller needs an input that is missing, add it here (`/add-action` or a
 change to the action), never fall back to the third-party action.
 
@@ -52,9 +53,9 @@ change to the action), never fall back to the third-party action.
    `push`, `release` or `workflow_dispatch` (image publishing, chart publishing,
    cleanup) do **not** run in the PR: run them once by hand on a test branch or tag
    before merging, or merge and watch the next real run closely.
-4. Anything that deletes or publishes (`ghcr-cleanup`, `helm-gh-pages`,
-   `create-pull-request`, `semver-tag`) gets a first run with `dry-run: true` where the
-   action has one.
+4. Anything that deletes or publishes gets a first run with `dry-run: true`:
+   `ghcr-cleanup`, `create-pull-request`, `semver-tag`, `repository-dispatch`.
+   `helm-gh-pages` has no dry run: test it against a fork or a scratch branch.
 5. The repository is only fully clean when the reusable workflows it calls in
    `stakater/.github` are clean too (story M.2).
 
@@ -64,4 +65,4 @@ change to the action), never fall back to the third-party action.
 |---|---|---|
 | stakater/Reloader (`master`, `v2`) | 18 kinds, all with a replacement | M.1 not started; `stakater/.github` `pull_request_doc_qa` (M.2) |
 | stakater-ab/reloader-enterprise | 14 kinds; SonarSource has no replacement | M.1; `stakater/.github` `release_template`, `pull_request_doc_qa` (M.2) |
-| stakater/.github | most of the org's actions | M.2 |
+| stakater/.github | ⚠️ not counted yet (baseline SA-9817) | M.2 |

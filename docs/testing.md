@@ -10,13 +10,15 @@ caller migrates. Plan each migration accordingly (`docs/migrating.md`).
 |---|---|---|
 | Static | actionlint, zizmor (medium+), shellcheck on every shell script and composite run block, the only-local-`uses:` guard, the strict-mode check | `make verify`, on every PR and push to `main` |
 | Script units | every `hack/` check is shown to accept good input and reject bad input for the stated reason | `hack/*_test.sh` |
-| Each action, for real | runs on `ubuntu-24.04` and `ubuntu-24.04-arm`: the tool installs at the pinned version, outputs are set, a real build/push/login/upload happens against local services | `.github/workflows/test-<name>.yaml` (21 workflows) |
+| Each action, for real | runs on `ubuntu-24.04`, and on `ubuntu-24.04-arm` for the installers, docker and vendored actions (the 7 glue actions run on amd64 only): the tool installs at the pinned version, outputs are set, a real build/push/login/upload happens against local services | `.github/workflows/test-<name>.yaml` (20 per-action workflows, plus `test-vendored.yaml` for the 4 vendored actions) |
 | Negative cases | bogus version, wrong checksum, wrong signer, bad input, shell injection attempts, redirected git remotes, failed API reads: each must fail **for the stated reason** (the tests grep the error) | the same workflows |
 | Vendored code | re-vendored from upstream on every PR and weekly; any byte difference fails | `test-vendored.yaml`, `hack/verify-vendored.sh` |
 | Release | every test workflow re-run on the exact release commit before tagging | `docs/releasing.md` step 3 |
 
-Every PR from #1 to #9 had at least two independent adversarial reviews before merge,
-and their blockers were fixed (see `docs/roadmap.md` for the review record and its gaps).
+⚠️ Reviews: PRs #1–#9 were reviewed by review agents in the authoring session, and
+blockers were fixed before merge. The written record is partial (none for #2, #6, #7;
+see `docs/roadmap.md`), later rounds were often re-reviews by the same reviewer, and
+branch protection does not require any review. Treat review as a convention, not a gate.
 
 ## What is not tested, and the risk to callers
 

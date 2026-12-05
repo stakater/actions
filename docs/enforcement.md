@@ -9,7 +9,7 @@ GitHub enforces it at the organisation level; this page says how, and in what or
 | Control | What it does | Who sets it |
 |---|---|---|
 | **Allowed actions policy** (organisation → Settings → Actions → General → Policies) | the runner refuses to start a job that uses an action or reusable workflow not on the list | an org admin, in **both** `stakater` and `stakater-ab` |
-| **Require actions pinned to a full-length commit SHA** (same page) | a `uses:` with a tag or branch is refused | org admin |
+| **Require actions pinned to a full-length commit SHA** (same page) | an *action* referenced by tag or branch is refused. **Reusable workflows can still be referenced by tag** (GitHub's documentation), so pinning those stays each repository's job (zizmor `unpinned-uses`) | org admin |
 | **Default `GITHUB_TOKEN` read-only** (same page, "Workflow permissions") | jobs get write access only where they declare it | org admin (SA-9822) |
 | zizmor in each repository | template injection, dangerous triggers and permissions in the caller's own workflows | each repository's CI (SA-9820) |
 
@@ -27,10 +27,13 @@ documentation, not tried. Check them in the UI, and test on one repository first
   stakater/.github/.github/workflows/*@*
   ```
 
-- **stakater**: the "allow `stakater` actions" option would allow *any* repository in
-  the org, including `stakater/.github`'s own composite actions, which still use
-  third-party actions today. Prefer the same explicit list as above. Untick "actions
-  created by GitHub" and "verified creators".
+- **stakater**: GitHub always allows an organisation's own actions and reusable
+  workflows under "Allow OWNER, and select non-OWNER…". So in `stakater` the policy
+  cannot exclude, for example, `stakater/.github`'s own composite actions (which still
+  use third-party actions today). Allow no non-`stakater` actions (untick "actions
+  created by GitHub" and "verified creators", list no patterns), and then either migrate
+  those composites into this repository (M.2) or block them with a `!` pattern
+  (`!stakater/.github/*@*`). ⚠️ Blocking your own organisation with `!` is untested.
 - In both: tick "Require actions to be pinned to a full-length commit SHA".
 
 Local actions (`uses: ./...`) are always allowed; they are code in the repository

@@ -7,18 +7,22 @@ Actions vulnerabilities. What they do not cover is listed below, so nobody reads
 
 ## The layers
 
+⚠️ None of these is a merge gate yet: `main` requires no status check and no review,
+so a failing `make verify` does not block a merge. They are run on every PR and
+relied on by convention until branch protection requires them (owner step).
+
 | Layer | Catches | Enforced by |
 |---|---|---|
-| **zizmor** (static analysis of GitHub Actions) | template injection (`${{ }}` in `run:`), dangerous triggers, unpinned `uses:`, credentials persisted by checkout, excessive token permissions, cache-poisoning patterns, known bad patterns | `make verify`: `zizmor --offline --min-severity medium .` on all **22 workflows and all 24 action files**. At v0.1.0: 0 high, 0 medium, 44 low (mostly the `self-repository` style hint) |
+| **zizmor** (static analysis of GitHub Actions) | template injection (`${{ }}` in `run:`), dangerous triggers, unpinned `uses:`, credentials persisted by checkout, excessive token permissions, cache-poisoning patterns, known bad patterns | `make verify`: `zizmor --offline --min-severity medium .` on all **22 workflows and all 24 action files**. At v0.1.0 (zizmor 1.33.1): 0 high, 0 medium, 44 low, all of them the `self-repository` style hint; 21 more `self-repository` findings are silenced inline; the stricter `--persona auditor` adds 41 low/informational (concurrency limits, anonymous definitions, one undocumented permission) |
 | Only our actions | any `uses:` that is not local in a workflow; any `uses:` at all inside an action (a composite's `./x` would run the caller's code) | `hack/check-uses.sh` (parses YAML) |
 | Shell correctness | quoting, word splitting, unsafe patterns in every shell script and composite run block; `${{ }}` in composite scripts (SC2296) | shellcheck via `make verify` |
 | Strict mode | every bash block starts with `set -euo pipefail` | `hack/check-strict-mode.sh` |
 | Verified downloads | a swapped or tampered tool binary or release asset | pinned sha256 per version and architecture; keyless signature checked where upstream publishes one (trivy, yq, kubectl, goreleaser; cosign's own signature cannot be checked without a cosign we already trust, see `setup-cosign/README.md`); images pinned by digest (ADR-004) |
-| Cooldown | a freshly compromised upstream release | every pinned version is at least 7 days old; Renovate waits 7 days (ADR-004) |
-| No caching | cache poisoning | no action reads or writes the Actions cache (ADR-005) |
+| Cooldown | a freshly compromised upstream release | ⚠️ convention: every pinned version was at least 7 days old when pinned (checked in review); Renovate's `minimumReleaseAge: 7 days` for future bumps (that config is not yet validated). The vendoring script and CI do enforce it for vendored actions |
+| No caching | cache poisoning | ⚠️ convention (ADR-005) and review: no action offers a cache input; no automated check |
 | Vendored code is upstream | a modified copy of an upstream action | CI re-vendors and fails on any byte difference; a moved upstream tag is refused (ADR-003) |
 | Behaviour under attack | injection, redirected remotes, wrong signers, failed reads | negative tests in each action's workflow (`docs/testing.md`) |
-| Human review | logic errors no tool finds | every PR reviewed at least twice before merge |
+| Human review | logic errors no tool finds | ⚠️ convention only: branch protection requires no review (see `docs/testing.md` for the record so far) |
 | Immutable releases | a release or tag rewritten after publication | GitHub immutable releases + `v*.*.*` tag ruleset |
 
 ## What is not covered
@@ -35,6 +39,14 @@ Actions vulnerabilities. What they do not cover is listed below, so nobody reads
 - **Pinned tools can have CVEs.** Nothing yet re-scans the pinned versions of trivy,
   helm, cosign and the rest against advisories; that is story Q.1. Until then a
   vulnerable pinned tool is caught only when someone bumps it.
+- **Merging and releasing are not gated.** One account with write access can merge to
+  `main` and, with the release routine, tag a release. Requiring the `verify` check and
+  a review on `main` closes this (owner step).
+- **sha256 only, no signature,** for helm, helm-unittest and kind (upstream publishes
+  GPG signatures or none) and for cosign itself.
+- **A bad release reaches every caller who bumps to it**, with their token and secrets.
+  Callers review Renovate's bump PRs; immutable releases stop a release from changing
+  after the fact.
 - **The runner itself** (GitHub-hosted image, Docker, git, curl) is trusted.
 - **Callers' own workflows** are not checked by this repository: token permissions,
   secrets and triggers there are the caller's job (zizmor should run in each caller;
