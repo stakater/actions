@@ -1,0 +1,106 @@
+name: test-setup-vale
+
+on:
+  pull_request:
+    paths: ['setup-vale/**', '.github/workflows/test-setup-vale.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  install:
+    name: install ${{ matrix.version }} on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        version: [v3.28.1, v3.25.1, 3.25.1]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - id: setup
+        uses: ./setup-vale
+        with:
+          version: ${{ matrix.version }}
+
+      - name: Assert vale is installed at the requested version
+        env:
+          WANT: ${{ matrix.version }}
+          OUT_VERSION: ${{ steps.setup.outputs.version }}
+          OUT_PATH: ${{ steps.setup.outputs.path }}
+        run: |
+          set -euo pipefail
+          test "$OUT_VERSION" = "v${WANT#v}"
+          test "$(command -v vale)" = "$OUT_PATH/vale"
+          vale --version 2>&1 | tee /dev/stderr | grep -F "${WANT#v}"
+
+  default-and-failures:
+    name: default version and failure reasons on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - id: default
+        uses: ./setup-vale
+
+      - name: Assert the default version is installed
+        env:
+          OUT_VERSION: ${{ steps.default.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -n "$OUT_VERSION"
+          vale --version 2>&1 | tee /dev/stderr | grep -F "${OUT_VERSION#v}"
+
+      - name: Failure cases fail for the stated reason
+        env:
+          DEFAULT: ${{ steps.default.outputs.version }}
+        run: |
+          set -euo pipefail
+          # expect_fail <message> <script> [VAR=value ...]: the script must fail AND say <message>
+          expect_fail() {
+            local want=$1 script=$2 out
+            shift 2
+            if out=$(env GITHUB_PATH="$RUNNER_TEMP/neg-path" GITHUB_OUTPUT="$RUNNER_TEMP/neg-out" "$@" bash "$script" 2>&1); then
+              printf '%s\n' "$out"
+              echo "::error::$script succeeded; expected failure with: $want"
+              exit 1
+            fi
+            if ! grep -qF -- "$want" <<<"$out"; then
+              printf '%s\n' "$out"
+              echo "::error::$script failed, but not with: $want"
+              exit 1
+            fi
+            echo "ok: $script failed with: $(grep -F -- "$want" <<<"$out" | tail -1 | sed 's/::error:://')"
+          }
+          export VERSION="$DEFAULT"
+          expect_fail "no checksum for vale v0.0.0-bogus linux/" setup-vale/install.sh VERSION=v0.0.0-bogus
+          expect_fail "supports linux/amd64 and linux/arm64 only, not Linux/X86" setup-vale/install.sh RUNNER_ARCH=X86
+          sed -E 's/sha=[0-9a-f]{64}/sha=0000000000000000000000000000000000000000000000000000000000000000/' setup-vale/install.sh > setup-vale/zeroed.sh
+          expect_fail "sha256 mismatch for vale_" setup-vale/zeroed.sh

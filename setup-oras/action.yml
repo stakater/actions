@@ -1,0 +1,26 @@
+name: setup-oras
+description: >-
+  Install a pinned oras and put it on PATH. The release's checksums file is checked against the PGP key pinned for that version, then the tarball against a pinned sha256. Callers then run `oras` themselves.
+author: Stakater
+inputs:
+  version:
+    description: oras version, e.g. v1.4.0 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=oras-project/oras
+    default: v1.4.0
+outputs:
+  version:
+    description: The installed oras version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the oras binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"

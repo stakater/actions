@@ -1,0 +1,26 @@
+name: setup-opm
+description: >-
+  Install a pinned, sha256-verified opm (operator-framework/operator-registry) and put it on PATH. Callers then run `opm` themselves.
+author: Stakater
+inputs:
+  version:
+    description: opm version, e.g. v1.74.0 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=operator-framework/operator-registry
+    default: v1.74.0
+outputs:
+  version:
+    description: The installed opm version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the opm binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"

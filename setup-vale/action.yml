@@ -1,0 +1,26 @@
+name: setup-vale
+description: >-
+  Install a pinned, sha256-verified Vale and put it on PATH. Callers then run `vale` themselves.
+author: Stakater
+inputs:
+  version:
+    description: vale version, e.g. v3.28.1 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=vale-cli/vale
+    default: v3.28.1
+outputs:
+  version:
+    description: The installed vale version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the vale binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"

@@ -1,0 +1,26 @@
+name: setup-operator-sdk
+description: >-
+  Install a pinned operator-sdk and put it on PATH. The release's checksums.txt is checked against operator-sdk's pinned PGP release key, then the binary against a pinned sha256. Callers then run `operator-sdk` themselves.
+author: Stakater
+inputs:
+  version:
+    description: operator-sdk version, e.g. v1.42.3 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=operator-framework/operator-sdk
+    default: v1.42.3
+outputs:
+  version:
+    description: The installed operator-sdk version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the operator-sdk binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"
