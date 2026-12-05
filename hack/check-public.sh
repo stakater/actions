@@ -25,6 +25,7 @@ cd "$root"
 # grep exits 0 (match), 1 (no match) or 2 (error). Map 2 to 255 so xargs stops and
 # reports 124, distinguishable from 123 (some file had no match).
 rc=0
+# shellcheck disable=SC2016 # $0/$@/$? belong to the inner sh -c script, not this shell
 out="$(xargs -0 sh -c 'grep -HnoIE "$0" "$@"; s=$?; [ "$s" -le 1 ] || exit 255; exit "$s"' \
   "$re" < "$files")" || rc=$?
 case "$rc" in
