@@ -1,0 +1,66 @@
+name: test-pr-comment
+
+on:
+  pull_request:
+    paths: ['pr-comment/**', '.github/workflows/test-pr-comment.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # gh is a stub (pr-comment/testdata) serving comment pages and recording writes, so the
+      # real logic runs without touching the GitHub API.
+      - name: Every case against the stub (post, update, push events, refusals with reasons)
+        run: |
+          set -euo pipefail
+          pr-comment/testdata/test.sh
+
+      - name: Put the stub on PATH for the action runs
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/pr-comment/testdata" >> "$GITHUB_PATH"
+          echo "GH_LOG=$RUNNER_TEMP/gh.log" >> "$GITHUB_ENV"
+          : > "$RUNNER_TEMP/gh.log"
+
+      - name: Post through the action (status defaults to job.status)
+        uses: ./pr-comment
+        with:
+          token: test-token
+          issue: "7"
+          allow-repeats: "true"
+          message-success: built
+          message-failure: broken
+      - name: Update through the action
+        uses: ./pr-comment
+        with: { token: test-token, issue: "7", message-id: coverage-report, message: report }
+      - name: A non-boolean allow-repeats fails the action
+        id: bad
+        continue-on-error: true
+        uses: ./pr-comment
+        with: { token: test-token, issue: "7", message: hi, allow-repeats: "yes" }
+
+      - name: Assert
+        env:
+          BAD: ${{ steps.bad.outcome }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cat "$RUNNER_TEMP/gh.log"
+          test "$(cat "$RUNNER_TEMP/gh.log")" = "POST repos/${REPO}/issues/7/comments \"<!-- add-pr-comment:add-pr-comment -->\\n\\nbuilt\"
+          PATCH repos/${REPO}/issues/comments/902 \"<!-- add-pr-comment:coverage-report -->\\n\\nreport\""
+          test "$BAD" = failure

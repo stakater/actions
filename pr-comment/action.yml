@@ -1,0 +1,52 @@
+name: pr-comment
+description: Post a comment on a pull request, or update the one this action posted before (replaces mshick/add-pr-comment).
+inputs:
+  token:
+    description: Token allowed to comment on the pull request (pull-requests write, or issues write).
+    required: false
+    default: ${{ github.token }}
+  message:
+    description: Comment text. Used when no status-specific message applies.
+    required: false
+    default: ""
+  message-success:
+    description: Comment text when status is success.
+    required: false
+    default: ""
+  message-failure:
+    description: Comment text when status is failure.
+    required: false
+    default: ""
+  status:
+    description: "Picks message-success or message-failure: success, failure, or anything else for message."
+    required: false
+    default: ${{ job.status }}
+  message-id:
+    description: Hidden marker that identifies this comment, so a later run with allow-repeats false updates it.
+    required: false
+    default: add-pr-comment
+  allow-repeats:
+    description: "true to always post a new comment; false to update the comment carrying message-id (or post one)."
+    required: false
+    default: "false"
+  issue:
+    description: Pull request number. Defaults to the event's pull request, else the pull request of the pushed commit.
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Comment on the pull request
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        MESSAGE: ${{ inputs.message }}
+        MESSAGE_SUCCESS: ${{ inputs.message-success }}
+        MESSAGE_FAILURE: ${{ inputs.message-failure }}
+        STATUS: ${{ inputs.status }}
+        MESSAGE_ID: ${{ inputs.message-id }}
+        ALLOW_REPEATS: ${{ inputs.allow-repeats }}
+        ISSUE: ${{ inputs.issue }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/pr-comment.sh"
