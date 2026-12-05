@@ -132,6 +132,17 @@ that the operator and docs pipelines need no third-party action.*
 - **Done:** the six actions merged with tests (negative cases asserting the reason), their
   tables covering every tool version callers pass today.
 
+**Story A.8 — the actions stakater/hardened-images still needs** 🔨 *(requested by the owner 2026-12-05, relayed by the hardened-images session; approved by the owner 2026-12-05, asked by the hardened-images session: "Yes: approve, merge, cut v0.3.0"; planning: [a8-hardened-images-gaps](planning/a8-hardened-images-gaps.md))*
+*As the maintainer of stakater/hardened-images, I want build provenance, the GitHub Pages
+deploy and the SARIF upload from `stakater/actions`, so that its workflows use no
+third-party action except where a third party's own rules forbid it (OpenSSF Scorecard).*
+- **Done:** `attest` (vendored `actions/attest`, which `actions/attest-build-provenance`
+  v4 wraps) and `deploy-pages` (vendored `actions/deploy-pages`) pass `test-vendored`;
+  `upload-sarif` (own) passes its tests against a fake `gh`, negative cases asserting the
+  reason; `docs/migrating.md` shows how to replace `actions/upload-pages-artifact` with a
+  `run:` step and `upload-artifact`; the Scorecard job's limits and options are written
+  down in the plan.
+
 **Story DX.3 — adoption questions answered in the repository** 🔨 *(asked by the owner 2026-12-05: "answer each question separately … documented in the actions repo")*
 *As a team about to migrate, I want to know how to migrate, what the tests prove, what
 the security checks do and do not cover, and how the rule is enforced, so that nobody
