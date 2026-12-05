@@ -55,6 +55,13 @@ tag ruleset, by contrast, are enforced by GitHub.
   secrets and triggers there are the caller's job (zizmor should run in each caller;
   SA-9820).
 
+## Closing the gaps
+
+Each "convention only" layer and each gap above has a story in `docs/roadmap.md`:
+S.1 (merge gates), S.2 (cooldown check), S.3 (no-cache check), S.4 (helm signatures),
+S.5 (release provenance), Q.1 (scheduled CVE re-scan, online zizmor, Scorecard),
+E.1 (egress control).
+
 ## Reporting
 
 A vulnerability in an action, or a compromised upstream release we depend on:

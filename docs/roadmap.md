@@ -91,14 +91,21 @@ can pin a SHA that means something.*
 - **Done:** `docs/releasing.md`; `CHANGELOG.md` section for v0.1.0; the GitHub release
   exists on a commit of `main` after A.1–A.6 merged.
 
-**Story M.1 — Reloader and Reloader Enterprise use only `stakater/actions`** 📝 Draft *(Jira SA-9915)*
+**Story M.1 — Reloader and Reloader Enterprise use only `stakater/actions`** 👍 *(approved by the owner 2026-12-05, to follow M.2; Jira SA-9915; planning: [m2-dotgithub](planning/m2-dotgithub.md) §Design 3)*
 *As the Reloader team, I want our workflows to call only these actions, so that the
 first product meets ADR-002.*
 - **Done:** no third-party `uses:` in stakater/Reloader (master, v2) and
   stakater-ab/reloader-enterprise; their pipelines are green; the inline build cache
   is gone; goreleaser is pinned instead of `latest`.
 
-**Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** 📝 Draft
+**Story A.7 — the actions `stakater/.github` needs** 👍 *(approved 2026-12-05 with M.2; planning: [m2-dotgithub](planning/m2-dotgithub.md))*
+*As the maintainer of the shared workflows, I want `pr-comment`, `download-run-artifact`,
+`setup-uv`, `setup-preflight`, `setup-oras` and `setup-vale`, so that M.2 needs no
+third-party action.*
+- **Done:** the six actions merged with tests (negative cases asserting the reason) and
+  released as v0.2.0.
+
+**Story M.2 — `stakater/.github` reusable workflows use only `stakater/actions`** 🔨 *(approved by the owner 2026-12-05: "we start with adding to stakater/.github first"; planning: [m2-dotgithub](planning/m2-dotgithub.md))*
 - **Done:** no third-party `uses:` in stakater/.github; the JavaScript-style Slack
   payloads in `publish_operator_image_and_bundle.yaml` are rewritten as JSON; the
   BuildKit v0.10.6 pin is dropped.
@@ -110,10 +117,33 @@ first product meets ADR-002.*
 cannot send secrets out.* Needs an ADR first: SA-9821 planned StepSecurity
 harden-runner, which is third-party and conflicts with ADR-002.
 
+**Story S.1 — the CI checks become merge gates** 📝 Draft *(owner step)*
+*As the owner, I want `main` to require the `verify` check, the test workflows of the
+changed actions, and one approving review (with CODEOWNERS), so that no layer in
+`docs/security-model.md` is "convention only" because of a missing gate.*
+
+**Story S.2 — the 7-day cooldown is checked, not remembered** 📝 Draft
+*`hack/check-cooldown.sh` reads every pinned version (installer tables, `action.yml`
+env, `UPSTREAM`, container digests) and fails if its upstream release is younger than 7
+days; runs on PRs and weekly. Turns the "Cooldown" layer from convention into a check.*
+
+**Story S.3 — "no caching" is checked** 📝 Draft
+*A static check in `make verify` fails on any cache input, `actions/cache`, the cache
+API, or `cache-from`/`cache-to` in an action or script, with a test that it fails.*
+
+**Story S.4 — signatures for helm and helm-unittest** 📝 Draft
+*Verify their GPG signatures against maintainer keys pinned in the repository, so they
+are no longer sha256-only.*
+
+**Story S.5 — release provenance callers can verify** 📝 Draft
+*Each release gets a signed build-provenance attestation (`gh attestation`) for the
+tagged commit's source archive, and `docs/releasing.md` gives the verify command.*
+
 **Story Q.1 — the outer audit runs on a schedule** 📝 Draft
 *As the owner, I want a scheduled check that every pinned tool and vendored action has
-no known advisory and is not overdue for an update, and that callers pin a current
-release, so that "verified" stays true after merge.*
+no known advisory (OSV/trivy against the pinned versions) and is not overdue for an
+update, that zizmor's online audits pass, that the OpenSSF Scorecard is published, and
+that callers pin a current release, so that "verified" stays true after merge.*
 
 ## Follow-ups from the reviews (📝 Draft, none blocking)
 
