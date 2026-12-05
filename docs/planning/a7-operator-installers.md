@@ -19,7 +19,8 @@ verified installer or an own replacement before any of those pipelines can use o
 ## Governing constraints
 ADR-002, ADR-003 (an action only when reused or non-trivial: `setup-uv` and
 `download-run-artifact` were dropped in favour of inline shell), ADR-004 (checksums from
-upstream, signatures where published, 7-day cooldown), ADR-007.
+upstream, signatures where published, 7-day cooldown), ADR-007 (tests on amd64 and
+arm64 with negative cases that assert the reason).
 
 ## Prior art
 The installer pattern of A.6 (`setup-trivy`, `setup-kubectl`: checksum table, signature
@@ -35,8 +36,8 @@ where upstream signs, `install.sh`) and the own-replacement pattern of A.5
   a bot-written comment that starts with the marker.
 
 ## Checks (red first)
-Each action's test workflow, with negative cases asserting the reason; mutation-checked
-filters in `pr-comment`; `make verify`.
+Each action's test workflow, with negative cases asserting the reason; the `pr-comment`
+filters were mutation-checked during review (PR #12 comments); `make verify`.
 
 ## Human steps and outward-facing actions
 Merging after two reviews; the next release.
