@@ -77,7 +77,7 @@ binary runs in our CI.*
 
 ## Phase 1 — releases and callers
 
-**Story A.7 — verified installers for the operator and docs tool chain, and `pr-comment`** 🔨 *(approved by the owner 2026-12-05 with M.1/M.2: "go for M.1, migrate Reloader to stakater actions but we start with adding to stakater/.github first"; ⚠️ M.2 was reframed the same day, and the owner has yet to confirm A.7 still stands; PRs #12, #13; planning: [a7-operator-installers](planning/a7-operator-installers.md))*
+**Story A.7 — verified installers for the operator and docs tool chain, and `pr-comment`** 🔨 *(approved by the owner 2026-12-05 with M.1/M.2: "go for M.1, migrate Reloader to stakater actions but we start with adding to stakater/.github first"; re-confirmed by the owner after the M.2 reframe on 2026-12-05 ("yes A.7 still stands"); PRs #12, #13; planning: [a7-operator-installers](planning/a7-operator-installers.md))*
 *As the maintainer of the shared pipelines, I want verified installers for preflight,
 operator-sdk, opm, oras and vale, and an own replacement for mshick/add-pr-comment, so
 that the operator and docs pipelines need no third-party action.*

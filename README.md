@@ -16,7 +16,8 @@ decisions in [`docs/adr/`](docs/adr/). Run every check with `make verify`.
 
 Adopting these actions: [migrating a repository](docs/migrating.md), [how they are
 tested and what that does not prove](docs/testing.md), [the security model](docs/security-model.md),
-and [enforcing "only `stakater/actions`"](docs/enforcement.md).
+and [enforcing "only `stakater/actions`"](docs/enforcement.md). Admin-only settings, with
+what each means and how to do it: [owner steps](docs/owner-steps.md).
 
 ## Kinds of action
 
