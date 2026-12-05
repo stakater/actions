@@ -45,6 +45,7 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 | `stefanprodan/helm-gh-pages` | `helm-gh-pages` | Helm must be installed first (`setup-helm`) |
 | `mshick/add-pr-comment` | `pr-comment` | drop the `GITHUB_TOKEN` env (mshick never read it); leave `token` at its default `github.token`, which is what mshick used; where the PR number came from another step (coverage), pass it as `issue` |
 | `step-security/harden-runner` | `harden-runner` (vendored v2.23.0) | `egress-policy: audit` only: always set it (upstream's default is `block`, not supported here because it writes the Actions cache, ADR-005); keep it the first step; v2.24.0 can be vendored from 2026-12-09 |
+| `github/codeql-action/upload-sarif` | `upload-sarif` | one file only (`sarif_file`); not inside a Scorecard job that publishes results (see the action's README) |
 | `dataaxiom/ghcr-cleanup-action` | `ghcr-cleanup` | set `owner` and `package` explicitly; **first run with `dry-run: true`** |
 | `SonarSource/sonarqube-scan-action` | — none yet | decide: drop it (it runs with `continue-on-error` today) or add an installer |
 

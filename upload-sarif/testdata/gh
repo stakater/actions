@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Test stub for gh. POST code-scanning/sarifs: copies the request body to $GH_BODY and answers
+# {"id":"sarif-1"}. GET code-scanning/sarifs/sarif-1: answers processing_status $GH_STATUS
+# (default complete; "failed" carries one error). GH_FAIL=<substring of the call> makes that call
+# fail (HTTP 500). Any other call fails.
+# shellcheck shell=bash
+set -euo pipefail
+args="$*"
+repo="${GITHUB_REPOSITORY:?}"
+if [[ -n "${GH_FAIL:-}" && "$args" == *"$GH_FAIL"* ]]; then echo "gh: Server Error (HTTP 500)" >&2; exit 1; fi
+case "$args" in
+  "api --method POST repos/${repo}/code-scanning/sarifs --input "*" --jq .id")
+    cp "$6" "${GH_BODY:?}"
+    echo '{"id":"sarif-1","url":"https://api.github.com/x"}' | jq -r .id ;;
+  "api repos/${repo}/code-scanning/sarifs/sarif-1")
+    case "${GH_STATUS:-complete}" in
+      failed) echo '{"processing_status":"failed","errors":["locationFromSarifResult: expected artifact location"]}' ;;
+      *) jq -n --arg s "${GH_STATUS:-complete}" '{processing_status: $s, analyses_url: "https://api.github.com/a"}' ;;
+    esac ;;
+  *) echo "gh stub: unexpected call: gh $args" >&2; exit 1 ;;
+esac
