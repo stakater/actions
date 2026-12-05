@@ -1,6 +1,6 @@
 # The method — story → plan → red → green → verify → audit
 
-How this repo is built. It is the method codified in `kube-ward/docs/method.md` and
+How this repo is built. It is the method of Stakater's other repositories, codified for example in
 `hardened-images/docs/method.md`, adapted to a library of GitHub Actions: the
 context-capsule planning doc, the explicit story approval gate, recorded decisions,
 test first, and an outer audit loop.

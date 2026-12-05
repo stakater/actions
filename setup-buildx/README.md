@@ -2,8 +2,7 @@
 
 Creates a `docker-container` buildx builder, boots it, and makes it the current builder (`--use`), so
 later `docker buildx build` calls (and [`docker-build-push`](../docker-build-push)) use it.
-Own replacement for [`docker/setup-buildx-action`](https://github.com/docker/setup-buildx-action)
-(SA-9916).
+Own replacement for [`docker/setup-buildx-action`](https://github.com/docker/setup-buildx-action).
 
 ## Inputs
 

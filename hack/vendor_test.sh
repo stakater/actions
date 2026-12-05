@@ -167,6 +167,13 @@ ok
 
 # --- argument validation ----------------------------------------------------------------------------
 expect_fail "owner not allowed: evil" evil/node v1.0.0 node
+# step-security is allow-listed for harden-runner (ADR-003 revision 2).
+mkdir -p "$work/upstream/step-security" && cp -R "$work/upstream/actions/light.git" "$work/upstream/step-security/light.git"
+cp "$work/releases/actions_light_v1.0.0" "$work/releases/step-security_light_v1.0.0"
+"$vendor" step-security/light v1.0.0 ss-light >/dev/null || fail "step-security owner refused"
+grep -qxF "repo: step-security/light" "$VENDOR_ROOT/ss-light/UPSTREAM" || fail "step-security: wrong UPSTREAM"
+rm -r "$VENDOR_ROOT/ss-light"
+ok
 VENDOR_GIT_BASE=https://example.com expect_fail "VENDOR_GIT_BASE must be a file:// URL" actions/node v1.0.0 node
 mkdir -p "$VENDOR_ROOT/handmade" && echo keep > "$VENDOR_ROOT/handmade/action.yml"
 expect_fail "handmade exists and is not vendored" actions/node v1.0.0 handmade

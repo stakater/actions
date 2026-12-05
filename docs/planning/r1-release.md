@@ -1,7 +1,7 @@
 # R.1 — first release and the release routine
 
 Story: `docs/roadmap.md` R.1 (👍 Approved by the owner 2026-12-04: "go"). Driver: callers
-(first Reloader, SA-9915) need a tagged commit to pin; nothing is released yet.
+(first Reloader) need a tagged commit to pin; nothing is released yet.
 
 ## Why (one paragraph)
 ADR-002 makes this repository the only source of actions for Stakater workflows, and

@@ -1,7 +1,7 @@
 # download-artifact
 
 Vendored copy of [`actions/download-artifact`](https://github.com/actions/download-artifact) at `v8.0.2` (exact commit in [`UPSTREAM`](UPSTREAM)).
-Replaces `actions/download-artifact` in Stakater workflows (SA-9916). Inputs and outputs are exactly upstream's: see
+Replaces `actions/download-artifact` in Stakater workflows. Inputs and outputs are exactly upstream's: see
 [`action.yml`](action.yml) and the upstream README for that tag. Runtime: `node24`, as upstream
 declares. Only `action.yml`, `dist/` and the licence are copied; nothing here is edited by hand.
 

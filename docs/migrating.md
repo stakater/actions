@@ -28,7 +28,7 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 | `azure/setup-helm` | `setup-helm` | |
 | `d3adb5/helm-unittest-action` | `setup-helm-unittest`, then `run: helm unittest <charts>` | `charts`/`flags`/`helm-version` inputs move to the `run:` line; `setup-helm` must run first |
 | `mikefarah/yq` | `setup-yq`, then `run: yq …` | |
-| `sigstore/cosign-installer` | `setup-cosign` | `cosign-release` becomes `version`; only versions in the table (v3.1.6 today). reloader-enterprise pins cosign v2.4.0, so migrating moves its signing step to cosign v3 ⚠️ untested there |
+| `sigstore/cosign-installer` | `setup-cosign` | `cosign-release` becomes `version`; only versions in the table (v3.1.6 today). Reloader Enterprise pins cosign v2.4.0, so migrating moves its signing step to cosign v3 ⚠️ untested there |
 | `aquasecurity/trivy-action` | `setup-trivy`, then `run: trivy …` | scan flags move to the `run:` line |
 | curl-installed `kind` / `kubectl` | `setup-kind` / `setup-kubectl` | |
 | `redhat-actions/openshift-tools-installer` (`preflight`, `operator-sdk`, `opm`) | `setup-preflight` / `setup-operator-sdk` / `setup-opm` | one action per tool; only versions in each table. `stakater/.github` picks preflight's certification flag by version: `--certification-project-id` below 1.15.1, `--certification-component-id` from 1.15.1 on; keep that logic |
@@ -41,6 +41,7 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 | `aleoyakas/check-semver-increased-action` | `check-semver-increased` | |
 | `stefanprodan/helm-gh-pages` | `helm-gh-pages` | Helm must be installed first (`setup-helm`) |
 | `mshick/add-pr-comment` | `pr-comment` | drop the `GITHUB_TOKEN` env (mshick never read it); leave `token` at its default `github.token`, which is what mshick used; where the PR number came from another step (coverage), pass it as `issue` |
+| `step-security/harden-runner` | `harden-runner` (vendored v2.23.0) | `egress-policy: audit` only: always set it (upstream's default is `block`, not supported here because it writes the Actions cache, ADR-005); keep it the first step; v2.24.0 can be vendored from 2026-12-09 |
 | `dataaxiom/ghcr-cleanup-action` | `ghcr-cleanup` | set `owner` and `package` explicitly; **first run with `dry-run: true`** |
 | `SonarSource/sonarqube-scan-action` | — none yet | decide: drop it (it runs with `continue-on-error` today) or add an installer |
 
@@ -69,5 +70,5 @@ change to the action), never fall back to the third-party action.
 | Repository | Third-party actions left | Blocked by |
 |---|---|---|
 | stakater/Reloader (`master`, `v2`) | 18 kinds, all with a replacement | M.1 not started; `stakater/.github` `pull_request_doc_qa` (M.2) |
-| stakater-ab/reloader-enterprise | 14 kinds; SonarSource has no replacement | M.1; `stakater/.github` `release_template`, `pull_request_doc_qa` (M.2) |
-| stakater/.github | ⚠️ not counted yet (baseline SA-9817) | M.2 |
+| the private Reloader Enterprise release repository | 14 kinds; SonarSource has no replacement | M.1; `stakater/.github` `release_template`, `pull_request_doc_qa` (M.2) |
+| stakater/.github | ⚠️ not counted yet (baseline survey pending) | M.2 |

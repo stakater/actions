@@ -1,6 +1,6 @@
 # Vision and value proposition
 
-> **📝 Draft.** Written 2026-12-04 from the owner's decision recorded in SA-9916
+> **📝 Draft.** Written 2026-12-04 from the owner's decision recorded in the project's internal tracker
 > ("our repositories use only actions we own; nothing from the wild west"). Stories in
 > `docs/roadmap.md` are checked against this page, so it needs the owner's approval.
 
@@ -44,11 +44,11 @@ point, one org rule.
   a tool, and vendor only what needs GitHub's runtime API or is large to rewrite
   (ADR-003).
 - Not a substitute for least privilege in callers: tokens, permissions and secrets are
-  still the calling workflow's job (SA-9819, SA-9824).
+  still the calling workflow's job.
 
 ## How we know it works
 
-- The org policy allows only `stakater/*` actions in both organisations (SA-9822), and
+- The org policy allows only `stakater/*` actions in both organisations, and
   no workflow breaks because of it.
 - Every caller references `stakater/actions/<name>@<sha>` and nothing third-party.
 - Every installer's download is verified; every vendored action's code equals upstream

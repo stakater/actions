@@ -5,9 +5,7 @@ Story: `docs/roadmap.md` A.7. Approved by the owner on 2026-12-05 as part of M.1
 actions but we start with adding to stakater/.github first"). Driver: the inventory of
 `stakater/.github` (draft PR #11), which found these tools installed unverified or
 through third-party actions. The same day M.2 was reframed from migrating `stakater/.github`
-as it is to standard pipelines per kind of project; ⚠️ whether A.7 still stands under the
-reframe is for the owner to confirm (the actions are the tool chain a Go operator
-pipeline needs either way). PRs #12 and #13.
+as it is to standard pipelines per kind of project; the owner re-confirmed A.7 the same day. PRs #12 and #13.
 
 ## Why (one paragraph)
 The Go operator and docs pipelines (in `stakater/.github` today, standard pipelines

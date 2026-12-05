@@ -2,7 +2,7 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-04
-- **References:** Actions cache-poisoning research (§9); Reloader's hardening (SA-9915, PR #1149).
+- **References:** Actions cache-poisoning research (§9); Reloader's hardening (PR #1149).
 
 ## Context
 The Actions cache is shared across workflows of one repository. A pull-request job (or

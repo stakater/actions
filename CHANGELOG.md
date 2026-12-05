@@ -9,6 +9,10 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 ### Added
 - Adoption docs: `docs/migrating.md` (what replaces what, how to migrate safely),
   `docs/testing.md`, `docs/security-model.md`, `docs/enforcement.md` (DX.3).
+- `harden-runner`: vendored `step-security/harden-runner` v2.23.0, for a per-job egress
+  audit (`egress-policy: audit` only); `hack/vendor.sh` allow-lists the `step-security`
+  owner (ADR-003 revision 2). Its agent download is pinned by sha256 in upstream's code but
+  not signature-verified; see its README (E.1).
 - `pr-comment`: comment on a pull request or update one marked comment; replaces
   `mshick/add-pr-comment` (A.7).
 - `setup-preflight`, `setup-operator-sdk`, `setup-opm`, `setup-oras`, `setup-vale`: installers
