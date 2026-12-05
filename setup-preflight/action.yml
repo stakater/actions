@@ -1,0 +1,26 @@
+name: setup-preflight
+description: >-
+  Install a pinned, sha256-verified Red Hat preflight (openshift-preflight) and put it on PATH. Callers then run `preflight` themselves.
+author: Stakater
+inputs:
+  version:
+    description: preflight version, e.g. 1.23.0 or v1.23.0 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=redhat-openshift-ecosystem/openshift-preflight
+    default: 1.23.0
+outputs:
+  version:
+    description: The installed preflight version (upstream tag form, without a leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the preflight binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"

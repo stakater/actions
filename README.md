@@ -129,8 +129,13 @@ Adding an action is a story (`docs/roadmap.md`, approved first, planning doc fro
 | [`setup-helm-unittest`](setup-helm-unittest/) | installer | `d3adb5/helm-unittest-action` | Install the helm-unittest plugin without its unverified hook (#6) |
 | [`setup-kind`](setup-kind/) | installer | `(curl in callers)` | Install kind (#6) |
 | [`setup-kubectl`](setup-kubectl/) | installer | `(curl in callers)` | Install kubectl (#6) |
+| [`setup-operator-sdk`](setup-operator-sdk/) | installer | `redhat-actions/openshift-tools-installer` (`operator-sdk:`) | Install operator-sdk, PGP-verified checksums (A.7) |
+| [`setup-opm`](setup-opm/) | installer | `redhat-actions/openshift-tools-installer` (`opm:`) | Install opm (A.7) |
+| [`setup-oras`](setup-oras/) | installer | `oras-project/setup-oras` | Install oras, PGP-verified checksums (A.7) |
+| [`setup-preflight`](setup-preflight/) | installer | `redhat-actions/openshift-tools-installer` (`preflight:`) | Install Red Hat preflight (A.7) |
 | [`setup-qemu`](setup-qemu/) | own | `docker/setup-qemu-action` | Register QEMU binfmt, image pinned by digest (#4) |
 | [`setup-trivy`](setup-trivy/) | installer | `aquasecurity/trivy-action` | Install trivy, cosign-verified checksums (#6) |
+| [`setup-vale`](setup-vale/) | installer | `(wget in callers)` | Install Vale (A.7) |
 | [`setup-yq`](setup-yq/) | installer | `mikefarah/yq` | Install yq (#6) |
 | [`slack-notify`](slack-notify/) | own | `8398a7/action-slack` | Post a job status to a Slack webhook (#5) |
 | [`upload-artifact`](upload-artifact/) | vendored | `actions/upload-artifact` | Upload a workflow artifact (#2) |

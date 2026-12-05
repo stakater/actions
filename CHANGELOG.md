@@ -11,6 +11,9 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
   `docs/testing.md`, `docs/security-model.md`, `docs/enforcement.md` (DX.3).
 - `pr-comment`: comment on a pull request or update one marked comment; replaces
   `mshick/add-pr-comment` (A.7).
+- `setup-preflight`, `setup-operator-sdk`, `setup-opm`, `setup-oras`, `setup-vale`: installers
+  for the tools `stakater/.github` installs through `redhat-actions/openshift-tools-installer`,
+  `oras-project/setup-oras` and an unverified `wget` (A.7).
 
 ## [0.1.0] - 2026-12-04
 

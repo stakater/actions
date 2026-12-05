@@ -1,0 +1,114 @@
+name: test-setup-operator-sdk
+
+on:
+  pull_request:
+    paths: ['setup-operator-sdk/**', 'setup-oras/keys.asc', '.github/workflows/test-setup-operator-sdk.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  install:
+    name: install ${{ matrix.version }} on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        version: [v1.42.3, v1.41.0, v1.26.0, 1.26.0]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - id: setup
+        uses: ./setup-operator-sdk
+        with:
+          version: ${{ matrix.version }}
+
+      - name: Assert operator-sdk is installed at the requested version
+        env:
+          WANT: ${{ matrix.version }}
+          OUT_VERSION: ${{ steps.setup.outputs.version }}
+          OUT_PATH: ${{ steps.setup.outputs.path }}
+        run: |
+          set -euo pipefail
+          test "$OUT_VERSION" = "v${WANT#v}"
+          test "$(command -v operator-sdk)" = "$OUT_PATH/operator-sdk"
+          operator-sdk version 2>&1 | tee /dev/stderr | grep -F "${WANT#v}"
+
+  default-and-failures:
+    name: default version and failure reasons on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - id: default
+        uses: ./setup-operator-sdk
+
+      - name: Assert the default version is installed
+        env:
+          OUT_VERSION: ${{ steps.default.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -n "$OUT_VERSION"
+          operator-sdk version 2>&1 | tee /dev/stderr | grep -F "${OUT_VERSION#v}"
+
+      - name: Failure cases fail for the stated reason
+        env:
+          DEFAULT: ${{ steps.default.outputs.version }}
+        run: |
+          set -euo pipefail
+          # expect_fail <message> <script> [VAR=value ...]: the script must fail AND say <message>
+          expect_fail() {
+            local want=$1 script=$2 out
+            shift 2
+            if out=$(env GITHUB_PATH="$RUNNER_TEMP/neg-path" GITHUB_OUTPUT="$RUNNER_TEMP/neg-out" "$@" bash "$script" 2>&1); then
+              printf '%s\n' "$out"
+              echo "::error::$script succeeded; expected failure with: $want"
+              exit 1
+            fi
+            if ! grep -qF -- "$want" <<<"$out"; then
+              printf '%s\n' "$out"
+              echo "::error::$script failed, but not with: $want"
+              exit 1
+            fi
+            echo "ok: $script failed with: $(grep -F -- "$want" <<<"$out" | tail -1 | sed 's/::error:://')"
+          }
+          export VERSION="$DEFAULT"
+          expect_fail "no checksum for operator-sdk v0.0.0-bogus linux/" setup-operator-sdk/install.sh VERSION=v0.0.0-bogus
+          expect_fail "supports linux/amd64 and linux/arm64 only, not Linux/X86" setup-operator-sdk/install.sh RUNNER_ARCH=X86
+          sed -E 's/sha=[0-9a-f]{64}/sha=0000000000000000000000000000000000000000000000000000000000000000/' setup-operator-sdk/install.sh > setup-operator-sdk/zeroed.sh
+          expect_fail "does not list 0000" setup-operator-sdk/zeroed.sh
+          # the signer must be the pinned release key
+          sed "s/^key=[0-9A-F]\{40\}/key=0000000000000000000000000000000000000000/" setup-operator-sdk/install.sh > setup-operator-sdk/wrong-signer.sh
+          expect_fail "is signed by key '3B2F1481D146238080B346BB052996E2A20B5C7E', not the pinned key 0000000000000000000000000000000000000000" setup-operator-sdk/wrong-signer.sh
+          # a keyring without the signing key: gpgv itself must reject the signature
+          mkdir -p "$RUNNER_TEMP/other-key"
+          cp setup-operator-sdk/install.sh "$RUNNER_TEMP/other-key/install.sh"
+          cp setup-oras/keys.asc "$RUNNER_TEMP/other-key/keys.asc"
+          expect_fail "signature check failed for checksums.txt of operator-sdk" "$RUNNER_TEMP/other-key/install.sh"
