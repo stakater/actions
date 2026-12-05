@@ -2,7 +2,7 @@
 
 - **Status:** Proposed
 - **Date:** 2026-12-04
-- **References:** zizmor (§5); the verify hook and test levels of `hardened-images` and `kube-ward` ADR-0012 (§10).
+- **References:** zizmor (§5); the verify hook and test levels of `hardened-images` (§10).
 
 ## Context
 An action that silently skips a check is worse than no action: it claims safety. Tests
