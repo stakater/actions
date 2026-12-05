@@ -11,6 +11,8 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
   composite wrapper around it. `hack/vendor.sh` now accepts `runs.main: ./dist/...` (A.8).
 - `deploy-pages`: vendored `actions/deploy-pages` v5.0.1. `actions/upload-pages-artifact` gets
   no action: `docs/migrating.md` replaces it with a `tar` step and `upload-artifact` (A.8).
+- `upload-sarif`: upload one SARIF file to code scanning and wait for processing; replaces
+  `github/codeql-action/upload-sarif` (A.8).
 
 ## [0.2.0] - 2026-12-05
 
@@ -21,8 +23,6 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
   audit (`egress-policy: audit` only); `hack/vendor.sh` allow-lists the `step-security`
   owner (ADR-003 revision 2). Its agent download is pinned by sha256 in upstream's code but
   not signature-verified; see its README (E.1).
-- `upload-sarif`: upload one SARIF file to code scanning and wait for processing; replaces
-  `github/codeql-action/upload-sarif` (A.8).
 - `pr-comment`: comment on a pull request or update one marked comment; replaces
   `mshick/add-pr-comment` (A.7).
 - `setup-preflight`, `setup-operator-sdk`, `setup-opm`, `setup-oras`, `setup-vale`: installers
