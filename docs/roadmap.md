@@ -88,15 +88,33 @@ actions are always reviewed and released together.*
   shows the checked-out SHA equals the called workflow's commit, for a branch and for a
   release tag; the result (or the fallback) is written into ADR-008.
 
-**Story ST.1 — the `go-service` standard, piloted on Reloader** 📝 Draft
-*As the Reloader team, I want one standard for a Go service, with build separated from
-publish and signing, SBOM and the vulnerability gate in the standard, so that Reloader
-(and every Go service after it) has no pipeline of its own.*
-- **Done:** `go-service` PR and release workflows and their extras here, with tests and
-  `docs/pipelines.md` (inputs, destinations, secrets naming, verify command); Reloader's
-  default branch `v2` holds thin callers only and has released through them, to its
-  current destinations unchanged; the frozen `v1` line follows in a second step. Needs
-  ADR-008 question 1 answered.
+**ST.1 — the `go-service` standard, piloted on Reloader** was split by the owner on
+2026-12-06 into ST.1a–c: the PR side needs no secrets and can ship first; the release side
+must meet `docs/threat-model-publishing.md` and needs owner settings.
+
+**Story ST.1a — the `go-service` PR workflow, Reloader v2 PRs on it** 🔨 *(approved by the owner 2026-12-06: "Split, start ST.1a"; planning: [st1a-go-service-pr](planning/st1a-go-service-pr.md))*
+*As the Reloader team, I want my pull requests checked by the one Go-service standard,
+so that our PR CI is reviewed here, verified, and the same as every other Go service.*
+- **Done:** `.github/workflows/go-service-pr.yaml` here runs the kind's build contract
+  (`verify lint test docker-build helm-lint helm-test test-e2e`) with a read-only token
+  and no secrets; a fixture service in `stakater/actions-e2e` passes on it and fails for
+  the stated reason on each negative case; `docs/pipelines.md` documents the contract;
+  Reloader `v2` replaces `pull_request.yaml` and `pull_request-helm.yaml` with one thin
+  caller and its PRs pass on it.
+
+**Story ST.1b — the `go-service` release workflow, on test repositories** 📝 Draft
+*As the owner, I want the release side (build → verify → publish, signing, SBOM,
+vulnerability gate, tag created by a person through the workflow) proven on test
+repositories, so that no real artifact is published before the threat model is met.*
+- **Done:** `go-service-release.yaml` here meets P1–P12 of the threat model, each open
+  requirement with a negative test; publishes only to the `actions-e2e` repositories;
+  a maintainer-dispatched version is checked (semver, increase, prerelease) and tagged by
+  the release identity.
+
+**Story ST.1c — Reloader releases through the standard** 📝 Draft *(after the owner steps ST.1b lists)*
+- **Done:** Reloader `v2` holds thin callers only (or owned, expiring exceptions) and has
+  released through them, to its current destinations unchanged; the frozen `v1` line
+  follows in a second step.
 
 **Story ST.2 — `pipeline-policy` check, in report mode** 📝 Draft
 *As the owner, I want a check that fails any repository whose workflows are not thin
