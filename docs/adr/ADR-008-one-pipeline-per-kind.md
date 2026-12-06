@@ -139,6 +139,9 @@ until a release has the fix.
   coordination.
 
 ## Open questions (owner decisions)
-1. **Tag creation.** On every merge to the default branch (patch by default, markers for
-   minor/major), or by a person through a release workflow?
+1. ~~**Tag creation.**~~ Answered by the owner 2026-12-06: **by a person, through the
+   standard's release workflow.** A maintainer dispatches it with a version; the standard
+   checks it (semver, greater than the line's last release, prerelease if it has a `-`),
+   creates the tag with the release identity, and publishes. Fits hand-chosen versions,
+   prereleases and several maintained lines. Built in ST.1b.
 2. **Sunset date** for the CI workflows in `stakater/.github` (its other contents stay).
