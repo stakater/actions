@@ -1,0 +1,8 @@
+# actionlint v1.7.12 does not know GitHub's documented job.workflow_* context properties
+# (contexts reference, "job context"; upstream rhysd/actionlint#707, open). ADR-008 §5
+# depends on them. Ignored only in the files that need them and only for these exact
+# names, so a misspelled property still fails. Remove when the pinned actionlint has #707.
+paths:
+  .github/workflows/spike-own-commit.yaml:
+    ignore:
+      - 'property "workflow_(sha|ref|repository)" is not defined in object type \{check_run_id: number; container:'

@@ -1,0 +1,16 @@
+name: test-spike-own-commit
+
+# Same-repository call of the ST.0 spike (ADR-008 §5). Proves the mechanics run;
+# the cross-repository claim is proven by a separate caller (docs/planning/st0-own-commit.md).
+on:
+  pull_request:
+    paths: ['.github/workflows/spike-own-commit.yaml', '.github/workflows/test-spike-own-commit.yaml', 'setup-yq/**']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  spike:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/spike-own-commit.yaml
