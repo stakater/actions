@@ -1,0 +1,139 @@
+name: go-service-pr
+
+# The go-service standard, pull request side (ADR-008, story ST.1a). Called by a thin
+# caller; runs the kind's build contract (docs/pipelines.md) with a read-only token and
+# no secrets. Each job fetches this repository at its own commit (ADR-008 §5) and checks
+# the caller out into src/.
+on:
+  workflow_call:
+    inputs:
+      platforms:
+        description: Image platforms passed to make docker-build as PLATFORMS.
+        type: string
+        default: linux/amd64,linux/arm64
+
+permissions: {}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CONTRACT_TARGETS: verify lint
+    permissions:
+      contents: read
+    steps:
+      - &fetch
+        name: Fetch stakater/actions at this workflow's commit
+        env:
+          WF_REPO: ${{ job.workflow_repository }}
+          WF_SHA: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          # An unsupported or empty context must fail, never fall back to another ref.
+          [[ "$WF_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::job.workflow_repository unusable: '$WF_REPO'"; exit 1; }
+          [[ "$WF_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::job.workflow_sha unusable: '$WF_SHA'"; exit 1; }
+          dir="$GITHUB_WORKSPACE/.stakater-actions"
+          git init -q "$dir"
+          git -C "$dir" remote add origin "https://github.com/${WF_REPO}.git"
+          git -C "$dir" fetch -q --depth 1 origin "$WF_SHA"
+          git -C "$dir" checkout -q FETCH_HEAD
+          test "$(git -C "$dir" rev-parse HEAD)" = "$WF_SHA"
+          echo "stakater/actions at $WF_SHA"
+      - &checkout
+        name: Check out the repository
+        uses: ./.stakater-actions/checkout
+        with:
+          path: src
+          persist-credentials: false
+      - &go
+        name: Set up Go from go.mod
+        uses: ./.stakater-actions/setup-go
+        with:
+          go-version-file: src/go.mod
+      - &contract
+        name: Run the contract targets
+        run: |
+          set -euo pipefail
+          for t in $CONTRACT_TARGETS; do
+            make -C src -n "$t" >/dev/null 2>&1 || { echo "::error::make target '$t' missing or broken (go-service contract, docs/pipelines.md)"; exit 1; }
+          done
+          for t in $CONTRACT_TARGETS; do
+            echo "::group::make $t"
+            make -C src "$t"
+            echo "::endgroup::"
+          done
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CONTRACT_TARGETS: test
+    permissions:
+      contents: read
+    steps:
+      - *fetch
+      - *checkout
+      - *go
+      - *contract
+
+  helm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CONTRACT_TARGETS: helm-lint helm-test
+    permissions:
+      contents: read
+    steps:
+      - *fetch
+      - *checkout
+      - uses: ./.stakater-actions/setup-helm
+      - uses: ./.stakater-actions/setup-helm-unittest
+      - *contract
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - *fetch
+      - *checkout
+      - *go
+      - uses: ./.stakater-actions/setup-qemu
+      - uses: ./.stakater-actions/setup-buildx
+      - name: Build every image variant as an OCI archive
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          set -euo pipefail
+          [[ "$PLATFORMS" =~ ^linux/[a-z0-9]+(/v[0-9])?(,linux/[a-z0-9]+(/v[0-9])?)*$ ]] \
+            || { echo "::error::platforms must be a comma list of linux/<arch>[/v<n>], got '$PLATFORMS'"; exit 1; }
+          make -C src -n docker-build >/dev/null 2>&1 \
+            || { echo "::error::make target 'docker-build' missing or broken (go-service contract, docs/pipelines.md)"; exit 1; }
+          image_dir="$RUNNER_TEMP/images"
+          mkdir -p "$image_dir"
+          make -C src docker-build PLATFORMS="$PLATFORMS" IMAGE_DIR="$image_dir"
+          shopt -s nullglob
+          archives=("$image_dir"/*.tar)
+          (( ${#archives[@]} > 0 )) || { echo "::error::docker-build wrote no OCI archive (*.tar) to IMAGE_DIR"; exit 1; }
+          for a in "${archives[@]}"; do
+            grep -qx 'index.json' < <(tar -tf "$a") || { echo "::error::$(basename "$a") is not an OCI archive (no index.json)"; exit 1; }
+            echo "OCI archive: $(basename "$a")"
+          done
+
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CONTRACT_TARGETS: test-e2e
+    permissions:
+      contents: read
+    steps:
+      - *fetch
+      - *checkout
+      - *go
+      - uses: ./.stakater-actions/setup-helm
+      - uses: ./.stakater-actions/setup-kind
+      - uses: ./.stakater-actions/setup-kubectl
+      - *contract

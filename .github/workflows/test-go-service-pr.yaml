@@ -1,0 +1,18 @@
+name: test-go-service-pr
+
+# Static check that the go-service PR standard is a valid reusable workflow for a thin
+# caller. This repository is not a Go service, so the contract itself is exercised by
+# the fixture in stakater/actions-e2e (docs/planning/st1a-go-service-pr.md). Dispatch
+# only: run on a pull request it would fail at the contract check, by design.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  standard:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/go-service-pr.yaml
+    with:
+      platforms: linux/amd64,linux/arm64

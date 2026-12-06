@@ -103,6 +103,15 @@ inputs:
 Adding an action is a story (`docs/roadmap.md`, approved first, planning doc from
 `docs/planning/TEMPLATE.md`); the `/add-action` skill walks through it.
 
+## Standard pipelines
+
+One reusable workflow per kind of project (ADR-008); a repository keeps only a thin caller
+and its `make` targets. Contract and caller files: [`docs/pipelines.md`](docs/pipelines.md).
+
+| Kind | Pull request | Release |
+|------|--------------|---------|
+| `go-service` | [`go-service-pr.yaml`](.github/workflows/go-service-pr.yaml) | not built yet (ST.1b) |
+
 ## Actions
 
 (#N) is the pull request that added the action.

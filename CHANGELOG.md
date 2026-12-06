@@ -6,6 +6,13 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+### Added
+- `.github/workflows/go-service-pr.yaml`: the `go-service` standard, pull request side.
+  Five jobs run the kind's `make` contract (`verify lint test docker-build helm-lint
+  helm-test test-e2e`) with a read-only token and no secrets, using only this
+  repository's actions fetched at the workflow's own commit (ADR-008 §5). Contract and
+  caller: `docs/pipelines.md` (ST.1a).
+
 ## [0.4.0] - 2026-12-06
 
 ### Added
