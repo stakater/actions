@@ -96,17 +96,18 @@ file), into a private path, and calls the actions from there by local path. The 
 and its actions always come from the same reviewed commit, with no self-pinning across
 releases.
 
-**Proven for a branch ref (spike ST.0, 2026-12-06).** `.github/workflows/spike-own-commit.yaml`
-called at `@feat/st0-own-commit` from a public caller in `stakater` and a private caller
-in `stakater-ab` (`actions-e2e` in each): in both runs `job.workflow_repository` was
-`stakater/actions`, `job.workflow_sha` was the branch head (`ec12142`), not the caller's
-commit, the plain-git fetch checked out exactly that SHA, and `setup-yq` ran from it
-([stakater/actions-e2e run](https://github.com/stakater/actions-e2e/actions/runs/47699401498);
-the `stakater-ab` run is private). The contexts reach the script through step `env:`.
-⚠️ Not yet proven for a release tag: re-run both callers at the first release that
-contains the spike workflow. If that fails, the fallback is pinning
-`stakater/actions/<x>@<sha of the previous release>`, and ADR-002 and
-`hack/check-uses.sh` are revised.
+**Proven (spike ST.0, 2026-12-06)** for all three ways a caller can reference a standard
+workflow: a branch (`@feat/st0-own-commit`), a release tag (`@v0.4.0`) and a full
+commit SHA (`@804e402… # v0.4.0`, the form callers use). Called from a public caller in
+`stakater` and a private caller in `stakater-ab` (`actions-e2e` in each): in every run
+`job.workflow_repository` was `stakater/actions`, `job.workflow_sha` was the called
+commit (branch head `ec12142`; `804e402` for the tag and the SHA), never the caller's;
+the plain-git fetch checked out exactly that SHA, and `setup-yq` ran from it. Public
+runs: [branch](https://github.com/stakater/actions-e2e/actions/runs/47699401498),
+[tag](https://github.com/stakater/actions-e2e/actions/runs/47700777360),
+[SHA](https://github.com/stakater/actions-e2e/actions/runs/47700879562); the
+`stakater-ab` runs are private. The contexts reach the script through step `env:`.
+The fallback (pinning `stakater/actions/<x>@<sha of the previous release>`) is not needed.
 
 actionlint v1.7.12 does not know the `job.workflow_*` properties (rhysd/actionlint#707,
 open); `.github/actionlint.yaml` ignores exactly those names in each standard workflow
