@@ -4,5 +4,7 @@
 # names, so a misspelled property still fails. Remove when the pinned actionlint has #707.
 paths:
   .github/workflows/spike-own-commit.yaml:
-    ignore:
+    ignore: &job-workflow
       - 'property "workflow_(sha|ref|repository)" is not defined in object type \{check_run_id: number; container:'
+  .github/workflows/go-service-pr.yaml:
+    ignore: *job-workflow
