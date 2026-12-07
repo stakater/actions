@@ -1,0 +1,307 @@
+name: go-service-release
+
+# The go-service standard, release side, images only (ADR-008, story ST.1b;
+# docs/threat-model-publishing.md). A maintainer dispatches the caller with a version.
+#   prepare: validate the version and the branch           no credentials
+#   build:   repository code builds the OCI archives       no credentials
+#   verify:  digests, vulnerability gate, SBOM             no credentials
+#   publish: push by digest, sign, attest                  release environment, no repository code
+#   release: Git tag and GitHub release as the release app release environment, no repository code
+# Image names are bound to the calling repository: ghcr.io/<owner>/<repo>, lowercased (P3, P5).
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to release, X.Y.Z or X.Y.Z-pre (leading v optional).
+        type: string
+        required: true
+      platforms:
+        description: Image platforms passed to make docker-build as PLATFORMS.
+        type: string
+        default: linux/amd64,linux/arm64
+      primary-variant:
+        description: The image variant (archive name without .tar) published without a tag suffix.
+        type: string
+        default: distroless
+
+permissions: {}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - &fetch
+        name: Fetch stakater/actions at this workflow's commit
+        env:
+          WF_REPO: ${{ job.workflow_repository }}
+          WF_SHA: ${{ job.workflow_sha }}
+        run: |
+          set -euo pipefail
+          # An unsupported or empty context must fail, never fall back to another ref.
+          [[ "$WF_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "::error::job.workflow_repository unusable: '$WF_REPO'"; exit 1; }
+          [[ "$WF_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::job.workflow_sha unusable: '$WF_SHA'"; exit 1; }
+          dir="$GITHUB_WORKSPACE/.stakater-actions"
+          git init -q "$dir"
+          git -C "$dir" remote add origin "https://github.com/${WF_REPO}.git"
+          git -C "$dir" fetch -q --depth 1 origin "$WF_SHA"
+          git -C "$dir" checkout -q FETCH_HEAD
+          test "$(git -C "$dir" rev-parse HEAD)" = "$WF_SHA"
+          echo "stakater/actions at $WF_SHA"
+      - name: Releases come only from the default branch
+        env:
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          [[ -n "$DEFAULT_BRANCH" && "$REF" == "refs/heads/$DEFAULT_BRANCH" ]] \
+            || { echo "::error::releases are dispatched from the default branch ($DEFAULT_BRANCH), not $REF"; exit 1; }
+      - id: version
+        name: Validate the version against existing tags
+        env:
+          VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$REPO/tags" -q '.[].name' >"$RUNNER_TEMP/tags"
+          .stakater-actions/standard/go-service/release-version.sh <"$RUNNER_TEMP/tags"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - *fetch
+      - name: Check out the repository at the dispatched commit
+        uses: ./.stakater-actions/checkout
+        with:
+          path: src
+          persist-credentials: false
+      - uses: ./.stakater-actions/setup-go
+        with:
+          go-version-file: src/go.mod
+      - uses: ./.stakater-actions/setup-qemu
+      - uses: ./.stakater-actions/setup-buildx
+      - name: Build every image variant as an OCI archive
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$PLATFORMS" =~ ^linux/[a-z0-9]+(/v[0-9])?(,linux/[a-z0-9]+(/v[0-9])?)*$ ]] \
+            || { echo "::error::platforms must be a comma list of linux/<arch>[/v<n>], got '$PLATFORMS'"; exit 1; }
+          image_dir="$RUNNER_TEMP/images"
+          mkdir -p "$image_dir"
+          make -C src docker-build PLATFORMS="$PLATFORMS" IMAGE_DIR="$image_dir" VERSION="$VERSION"
+          shopt -s nullglob
+          archives=("$image_dir"/*.tar)
+          (( ${#archives[@]} > 0 )) || { echo "::error::docker-build wrote no OCI archive (*.tar) to IMAGE_DIR"; exit 1; }
+          for a in "${archives[@]}"; do
+            v="$(basename "$a" .tar)"
+            [[ "$v" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "::error::variant name '$v' must match [a-z0-9][a-z0-9-]*"; exit 1; }
+            .stakater-actions/standard/go-service/oci-digest.sh "$a" >/dev/null
+          done
+      - uses: ./.stakater-actions/upload-artifact
+        with:
+          name: images
+          path: ${{ runner.temp }}/images/*.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  verify:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      digests: ${{ steps.scan.outputs.digests }}
+    steps:
+      - *fetch
+      - uses: ./.stakater-actions/download-artifact
+        with:
+          name: images
+          path: ${{ runner.temp }}/images
+      - uses: ./.stakater-actions/setup-trivy
+      - id: scan
+        name: Digest, vulnerability gate and SBOM per variant
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+          PRIMARY: ${{ inputs.primary-variant }}
+        run: |
+          set -euo pipefail
+          sboms="$RUNNER_TEMP/sboms"
+          mkdir -p "$sboms"
+          digests='{}'
+          IFS=, read -ra platforms <<<"$PLATFORMS"
+          for a in "$RUNNER_TEMP"/images/*.tar; do
+            v="$(basename "$a" .tar)"
+            d="$(.stakater-actions/standard/go-service/oci-digest.sh "$a")"
+            echo "::group::$v ($d)"
+            for p in "${platforms[@]}"; do
+              # The repository's own .trivyignore is not honoured: exceptions live in stakater/actions (ST.2).
+              trivy image --quiet --input "$a" --platform "$p" --scanners vuln --ignore-unfixed \
+                --severity HIGH,CRITICAL --exit-code 1 --ignorefile /dev/null \
+                || { echo "::error::$v ($p) has fixable HIGH or CRITICAL vulnerabilities; nothing was published"; exit 1; }
+            done
+            trivy image --quiet --input "$a" --platform "${platforms[0]}" --format cyclonedx --output "$sboms/$v.cdx.json"
+            echo "::endgroup::"
+            digests="$(jq -c --arg v "$v" --arg d "$d" '. + {($v): $d}' <<<"$digests")"
+          done
+          jq -e --arg p "$PRIMARY" 'has($p)' <<<"$digests" >/dev/null \
+            || { echo "::error::primary-variant '$PRIMARY' has no archive (built: $(jq -r 'keys | join(", ")' <<<"$digests"))"; exit 1; }
+          echo "digests=$digests" >>"$GITHUB_OUTPUT"
+          echo "verified: $digests"
+      - uses: ./.stakater-actions/upload-artifact
+        with:
+          name: sboms
+          path: ${{ runner.temp }}/sboms/*.cdx.json
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [prepare, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      images: ${{ steps.push.outputs.images }}
+    steps:
+      # P2: stakater/actions is fetched before any artifact exists on this runner, and
+      # artifacts go to a separate directory outside the workspace.
+      - *fetch
+      - uses: ./.stakater-actions/download-artifact
+        with:
+          name: images
+          path: ${{ runner.temp }}/in/images
+      - uses: ./.stakater-actions/download-artifact
+        with:
+          name: sboms
+          path: ${{ runner.temp }}/in/sboms
+      - name: Every archive is exactly the one verify checked (P1)
+        env:
+          DIGESTS: ${{ needs.verify.outputs.digests }}
+        run: |
+          set -euo pipefail
+          got='{}'
+          for a in "$RUNNER_TEMP"/in/images/*.tar; do
+            got="$(jq -c --arg v "$(basename "$a" .tar)" --arg d "$(.stakater-actions/standard/go-service/oci-digest.sh "$a")" '. + {($v): $d}' <<<"$got")"
+          done
+          [[ "$(jq -S . <<<"$got")" == "$(jq -S . <<<"$DIGESTS")" ]] \
+            || { echo "::error::archives differ from what verify checked: verified $DIGESTS, downloaded $got"; exit 1; }
+      - uses: ./.stakater-actions/setup-oras
+      - uses: ./.stakater-actions/setup-cosign
+      - name: GHCR_TOKEN is set in the release environment
+        env:
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ -n "$GHCR_TOKEN" ]] || { echo "::error::secret GHCR_TOKEN is missing from this repository's 'release' environment (docs/pipelines.md)"; exit 1; }
+      - uses: ./.stakater-actions/docker-login
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GHCR_TOKEN }}
+      - id: push
+        name: Push by digest, sign, attach the SBOM
+        env:
+          DIGESTS: ${{ needs.verify.outputs.digests }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          PRIMARY: ${{ inputs.primary-variant }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${REPO,,}"
+          images='[]'
+          for v in $(jq -r 'keys[]' <<<"$DIGESTS"); do
+            d="$(jq -r --arg v "$v" '.[$v]' <<<"$DIGESTS")"
+            t="$TAG"; [[ "$v" == "$PRIMARY" ]] || t="$TAG-$v"
+            layout="$RUNNER_TEMP/layout/$v"
+            mkdir -p "$layout"
+            tar -xf "$RUNNER_TEMP/in/images/$v.tar" -C "$layout"
+            oras cp --from-oci-layout "$layout@$d" "$image:$t"
+            pushed="$(oras resolve "$image:$t")"
+            [[ "$pushed" == "$d" ]] || { echo "::error::$image:$t resolves to $pushed, expected $d"; exit 1; }
+            cosign sign --yes "$image@$d"
+            cosign attest --yes --type cyclonedx --predicate "$RUNNER_TEMP/in/sboms/$v.cdx.json" "$image@$d"
+            images="$(jq -c --arg v "$v" --arg r "$image:$t" --arg d "$d" '. + [{variant: $v, ref: $r, digest: $d}]' <<<"$images")"
+            echo "published $image:$t@$d (signed, SBOM attached)"
+          done
+          {
+            echo "images=$images"
+            echo "image=$image"
+            echo "primary-digest=$(jq -r --arg p "$PRIMARY" '.[$p]' <<<"$DIGESTS")"
+          } >>"$GITHUB_OUTPUT"
+      - name: Build provenance for the primary image
+        uses: ./.stakater-actions/attest
+        with:
+          subject-name: ${{ steps.push.outputs.image }}
+          subject-digest: ${{ steps.push.outputs.primary-digest }}
+          push-to-registry: true
+
+  release:
+    needs: [prepare, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - *fetch
+      - id: app
+        uses: ./.stakater-actions/github-app-token
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Tag the dispatched commit and publish the GitHub release
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          IMAGES: ${{ needs.publish.outputs.images }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" >/dev/null
+          notes="$RUNNER_TEMP/notes.md"
+          {
+            echo "## Images"
+            echo
+            jq -r '.[] | "- `\(.ref)` @ `\(.digest)`"' <<<"$IMAGES"
+            echo
+            echo "Verify a signature (the signer is the go-service standard; the source is this repository):"
+            echo
+            echo '```sh'
+            echo "cosign verify $(jq -r '.[0].ref | split(":")[0]' <<<"$IMAGES")@$(jq -r '.[0].digest' <<<"$IMAGES") \\"
+            echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com \\"
+            echo "  --certificate-identity-regexp '^https://github\\.com/stakater/actions/\\.github/workflows/go-service-release\\.yaml@' \\"
+            echo "  --certificate-github-workflow-repository $REPO"
+            echo '```'
+          } >"$notes"
+          flags=()
+          [[ "$PRERELEASE" == true ]] && flags+=(--prerelease)
+          gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" --notes-file "$notes" ${flags[@]+"${flags[@]}"}
+          echo "released $TAG at $SHA"
+      - name: Revoke the app token
+        if: always() && steps.app.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          gh api -X DELETE /installation/token
