@@ -8,3 +8,5 @@ paths:
       - 'property "workflow_(sha|ref|repository)" is not defined in object type \{check_run_id: number; container:'
   .github/workflows/go-service-pr.yaml:
     ignore: *job-workflow
+  .github/workflows/go-service-release.yaml:
+    ignore: *job-workflow
