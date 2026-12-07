@@ -154,7 +154,7 @@ Merging here and the release that ships the workflow: owner authorization.
 Charts (OCI, gh-pages) → ST.1d. GoReleaser binaries, Docker Hub, floating tags (`:v2`),
 downstream dispatch, Slack → ST.1e. Reloader itself → ST.1c. The audit of environments
 and new packages (P8, P9) → ST.2/ADR-009 control 5. Running the fixture from this
-repository's CI → SA-10067 equivalent follow-up. A check that each platform's binary
+repository's CI → the tracked follow-up for ST.1a's fixture. A check that each platform's binary
 matches its architecture (the Reloader UBI bug) → noted for ST.1e; config `architecture`
 alone would not have caught it.
 
