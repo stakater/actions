@@ -88,9 +88,10 @@ Not supported: `pull_request_target`, secrets of any kind, caches, per-repositor
 
 ## Checks (red first)
 
-- **Static (here):** `test-go-service-pr.yaml` calls the standard from this repository;
-  committed first, actionlint fails on the missing file (red). It cannot exercise the
-  contract (this repository is not a Go service): see the fixture.
+- **Static (here):** `test-go-service-pr.yaml` called the standard from this repository;
+  committed first, actionlint failed on the missing file (red). Removed before v0.5.0:
+  dispatched by the release check it fails by design (this repository is not a Go
+  service), and actionlint checks `go-service-pr.yaml` itself. The fixture is the test.
 - **Fixture (`stakater/actions-e2e`):** a minimal Go service (one `main.go`, a unit
   test, a Dockerfile with two variants, a chart with one helm-unittest test, a
   `test-e2e` that creates a kind cluster and applies the chart) and its thin caller
