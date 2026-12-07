@@ -102,16 +102,26 @@ so that our PR CI is reviewed here, verified, and the same as every other Go ser
   Reloader `v2` replaces `pull_request.yaml` and `pull_request-helm.yaml` with one thin
   caller and its PRs pass on it.
 
-**Story ST.1b — the `go-service` release workflow, on test repositories** 📝 Draft
+**Story ST.1b — the `go-service` release workflow, images only, on test repositories** 🔨 *(approved by the owner 2026-12-07: "start ST.1b"; scoped to a thin slice the same day: "Thin slice first"; planning: [st1b-go-service-release](planning/st1b-go-service-release.md))*
 *As the owner, I want the release side (build → verify → publish, signing, SBOM,
-vulnerability gate, tag created by a person through the workflow) proven on test
-repositories, so that no real artifact is published before the threat model is met.*
-- **Done:** `go-service-release.yaml` here meets P1–P12 of the threat model, each open
-  requirement with a negative test; publishes only to the `actions-e2e` repositories;
-  a maintainer-dispatched version is checked (semver, increase, prerelease) and tagged by
-  the release identity.
+vulnerability gate, tag created by a person through the workflow) proven end to end for
+images on a test repository, so that no real artifact is published before the threat
+model is met, and charts and binaries extend a tested design.*
+- **Done:** `go-service-release.yaml` here builds without credentials, verifies (SBOM,
+  vulnerability gate) without credentials, publishes to GHCR by digest, signs and attests,
+  then tags and releases as the release app; `github-app-token` added; on
+  `stakater/actions-e2e` the positive run and seven negative cases fail or pass for the
+  stated reason; threat-model statuses updated.
 
-**Story ST.1c — Reloader releases through the standard** 📝 Draft *(after the owner steps ST.1b lists)*
+**Story ST.1d — the `go-service` release adds charts (OCI and gh-pages)** 📝 Draft
+- **Done:** the release publishes the chart(s) `make helm-package` writes, to OCI on GHCR
+  and to a gh-pages repository, signed, proven on `stakater/actions-e2e`.
+
+**Story ST.1e — the `go-service` release adds binaries, Docker Hub, floating tags, downstream dispatch and notifications** 📝 Draft
+- **Done:** each added with its threat-model requirement (P11 for the dispatch token and
+  webhook) and a negative test, proven on `stakater/actions-e2e`.
+
+**Story ST.1c — Reloader releases through the standard** 📝 Draft *(after ST.1b, ST.1d, ST.1e and the owner steps ST.1b lists)*
 - **Done:** Reloader `v2` holds thin callers only (or owned, expiring exceptions) and has
   released through them, to its current destinations unchanged; the frozen `v1` line
   follows in a second step.
