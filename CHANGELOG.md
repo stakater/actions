@@ -6,6 +6,10 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+### Added
+- `github-app-token`: mint a GitHub App installation token in bash, masked, optionally
+  limited to `contents: read|write`; replaces `actions/create-github-app-token` (ST.1b).
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

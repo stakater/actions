@@ -12,46 +12,9 @@ openssl genrsa -out "$tmp/app.pem" 2048 2>/dev/null
 openssl rsa -in "$tmp/app.pem" -pubout -out "$tmp/app.pub" 2>/dev/null
 openssl genrsa -out "$tmp/other.pem" 2048 2>/dev/null
 
-# Fake API: installation lookups and token creation; every call must carry a JWT signed
-# by app.pem with iss=12345. Records each token request body for the assertions below.
-cat >"$tmp/fake.py" <<'EOF'
-import base64, json, subprocess, sys, tempfile, time
-from http.server import BaseHTTPRequestHandler, HTTPServer
-pub, log = sys.argv[1], sys.argv[2]
-INSTALLED = {"/repos/acme/app/installation": 42, "/repos/acme/lib/installation": 42, "/users/acme/installation": 42}
-def b64d(s): return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
-def jwt_ok(h):
-    if not h.startswith("Bearer "): return False
-    try:
-        head, body, sig = h[7:].split(".")
-        claims = json.loads(b64d(body))
-        if json.loads(b64d(head)) != {"alg": "RS256", "typ": "JWT"} or claims["iss"] != "12345": return False
-        if not (claims["iat"] <= time.time() < claims["exp"]) or claims["exp"] - claims["iat"] > 600: return False
-        with tempfile.NamedTemporaryFile() as d, tempfile.NamedTemporaryFile() as s:
-            d.write(f"{head}.{body}".encode()); d.flush(); s.write(b64d(sig)); s.flush()
-            return subprocess.run(["openssl", "dgst", "-sha256", "-verify", pub, "-signature", s.name, d.name], capture_output=True).returncode == 0
-    except Exception:
-        return False
-class H(BaseHTTPRequestHandler):
-    def log_message(self, *a): pass
-    def send(self, code, obj):
-        b = json.dumps(obj).encode(); self.send_response(code)
-        self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
-    def do_GET(self):
-        if not jwt_ok(self.headers.get("Authorization", "")): return self.send(401, {"message": "A JSON web token could not be decoded"})
-        if self.path in INSTALLED: return self.send(200, {"id": INSTALLED[self.path]})
-        self.send(404, {"message": "Not Found"})
-    def do_POST(self):
-        if not jwt_ok(self.headers.get("Authorization", "")): return self.send(401, {"message": "A JSON web token could not be decoded"})
-        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        open(log, "a").write(self.path + " " + body.decode() + "\n")
-        if self.path == "/app/installations/42/access_tokens": return self.send(201, {"token": "ghs_FAKEtoken0123456789", "expires_at": "2099-01-01T00:00:00Z"})
-        self.send(404, {"message": "Not Found"})
-srv = HTTPServer(("127.0.0.1", 0), H)
-print(srv.server_port, flush=True)
-srv.serve_forever()
-EOF
-python3 "$tmp/fake.py" "$tmp/app.pub" "$tmp/requests.log" >"$tmp/port" &
+# Fake API (github-app-token/testdata/fake-api.py): every call must carry a JWT signed by
+# app.pem with iss=12345; it records each token request body for the assertions below.
+python3 "$root/github-app-token/testdata/fake-api.py" "$tmp/app.pub" "$tmp/requests.log" >"$tmp/port" &
 fake=$!
 trap 'kill "$fake" 2>/dev/null; rm -rf "$tmp"' EXIT
 for _ in $(seq 50); do [[ -s "$tmp/port" ]] && break; sleep 0.1; done
@@ -62,7 +25,7 @@ run() {
   local key="$1"; shift
   : >"$tmp/out"; : >"$tmp/requests.log"
   env APP_ID=12345 PRIVATE_KEY="$(cat "$key")" OWNER="" REPOSITORIES="" PERMISSION_CONTENTS="" \
-    GITHUB_REPOSITORY=acme/app GITHUB_REPOSITORY_OWNER=acme GITHUB_API_URL="$api" GITHUB_OUTPUT="$tmp/out" \
+    GITHUB_REPOSITORY=acme/app GITHUB_REPOSITORY_OWNER=acme API_URL="$api" GITHUB_OUTPUT="$tmp/out" \
     "$@" bash "$script" >"$tmp/log" 2>&1
 }
 ok() { # description
@@ -78,17 +41,17 @@ refused() { # description reason
 }
 
 # Default: the calling repository only.
-run "$tmp/app.pem" && ok "default" || { echo "FAIL: default failed: $(cat "$tmp/log")"; fail=1; }
+if run "$tmp/app.pem"; then ok "default"; else echo "FAIL: default failed: $(cat "$tmp/log")"; fail=1; fi
 body_has '"repositories":["app"]'
 body_lacks '"permissions"'
 
 # permission-contents limits the token; explicit owner + repositories (multi-line, as callers use it).
-run "$tmp/app.pem" PERMISSION_CONTENTS=write OWNER=acme REPOSITORIES=$'app\n  lib\n' && ok "permission" || { echo "FAIL: permission failed: $(cat "$tmp/log")"; fail=1; }
+if run "$tmp/app.pem" PERMISSION_CONTENTS=write OWNER=acme REPOSITORIES=$'app\n  lib\n'; then ok "permission"; else echo "FAIL: permission failed: $(cat "$tmp/log")"; fail=1; fi
 body_has '"repositories":["app","lib"]'
 body_has '"permissions":{"contents":"write"}'
 
 # Owner without repositories: every repository of the installation (upstream behaviour).
-run "$tmp/app.pem" OWNER=acme && ok "owner only" || { echo "FAIL: owner only failed: $(cat "$tmp/log")"; fail=1; }
+if run "$tmp/app.pem" OWNER=acme; then ok "owner only"; else echo "FAIL: owner only failed: $(cat "$tmp/log")"; fail=1; fi
 body_lacks '"repositories"'
 
 # Negative cases, each for its reason.

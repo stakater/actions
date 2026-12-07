@@ -1,0 +1,43 @@
+name: github-app-token
+description: Mint a GitHub App installation token, masked, optionally scoped. Replaces actions/create-github-app-token.
+
+inputs:
+  app-id:
+    description: The app's numeric ID (or client ID, Iv...).
+    required: true
+  private-key:
+    description: The app's private key (PEM). Pass it from a secret.
+    required: true
+  owner:
+    description: Owner of the installation. Empty = this repository's owner, and repositories defaults to this repository.
+    default: ""
+  repositories:
+    description: Repositories the token may access, newline or comma separated. Empty with owner set = every repository of the installation.
+    default: ""
+  permission-contents:
+    description: Limit the token's contents permission to read or write. Empty = the app's own permissions.
+    default: ""
+  github-api-url:
+    description: The GitHub REST API URL.
+    default: ${{ github.api_url }}
+
+outputs:
+  token:
+    description: The installation token (masked). It expires after one hour; revoke it when done (README).
+    value: ${{ steps.mint.outputs.token }}
+
+runs:
+  using: composite
+  steps:
+    - id: mint
+      shell: bash
+      env:
+        APP_ID: ${{ inputs.app-id }}
+        PRIVATE_KEY: ${{ inputs.private-key }}
+        OWNER: ${{ inputs.owner }}
+        REPOSITORIES: ${{ inputs.repositories }}
+        PERMISSION_CONTENTS: ${{ inputs.permission-contents }}
+        API_URL: ${{ inputs.github-api-url }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/github-app-token.sh"
