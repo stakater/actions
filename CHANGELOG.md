@@ -6,6 +6,8 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-18
+
 ### Added
 - `setup-crossplane`: install the Crossplane CLI by pinned sha256 from the upstream's published
   `.sha256`, as `crossplane` for both URL schemes (`crank` from `releases.crossplane.io` before
@@ -89,7 +91,8 @@ changes for callers" section. Our own replacements implement only the inputs Sta
 callers use; most READMEs list what is not supported, and the action's `inputs:` are
 the complete list. Non-blocking follow-ups from the reviews are in `docs/roadmap.md`.
 
-[Unreleased]: https://github.com/stakater/actions/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/stakater/actions/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/stakater/actions/releases/tag/v0.6.0
 [0.5.0]: https://github.com/stakater/actions/releases/tag/v0.5.0
 [0.4.0]: https://github.com/stakater/actions/releases/tag/v0.4.0
 [0.3.0]: https://github.com/stakater/actions/releases/tag/v0.3.0

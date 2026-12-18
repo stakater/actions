@@ -171,7 +171,7 @@ third-party action except where a third party's own rules forbid it (OpenSSF Sco
   `run:` step and `upload-artifact`; the Scorecard job's limits and options are written
   down in the plan.
 
-**Story A.9 — verified installers for the tools a component monorepo still fetches unverified** 🔨 *(approved by the owner 2026-12-18: "installers for the tools a component-monorepo caller still fetches unverified or through third-party actions (crossplane CLI via curl|sh, golangci/golangci-lint-action, and actionlint/zizmor for its workflow lint gate)"; planning: [a9-component-monorepo-installers](planning/a9-component-monorepo-installers.md))*
+**Story A.9 — verified installers for the tools a component monorepo still fetches unverified** ✅ *(merged #34 (7ab1329), released in v0.6.0; approved by the owner 2026-12-18: "installers for the tools a component-monorepo caller still fetches unverified or through third-party actions (crossplane CLI via curl|sh, golangci/golangci-lint-action, and actionlint/zizmor for its workflow lint gate)"; planning: [a9-component-monorepo-installers](planning/a9-component-monorepo-installers.md))*
 *As the maintainer of a component monorepo (Crossplane packages and functions, KCL modules,
 Helm charts, images), I want the Crossplane CLI, golangci-lint, the KCL CLI, actionlint and
 zizmor installed by pinned checksum from `stakater/actions`, so that its pipelines fetch no
