@@ -37,6 +37,9 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 | `redhat-actions/openshift-tools-installer` (`preflight`, `operator-sdk`, `opm`) | `setup-preflight` / `setup-operator-sdk` / `setup-opm` | one action per tool; only versions in each table. `stakater/.github` picks preflight's certification flag by version: `--certification-project-id` below 1.15.1, `--certification-component-id` from 1.15.1 on; keep that logic |
 | `oras-project/setup-oras` | `setup-oras` | default moves from oras 1.3.1 to v1.4.0; pass `version: v1.3.1` to keep it |
 | wget-installed `vale` | `setup-vale`, then `run: vale …` | |
+| `curl … crossplane/crossplane/master/install.sh \| sh` | `setup-crossplane`, then `run: crossplane …` | pin a version (no `current`); `XP_VERSION=v2.1.4` becomes `version: v2.1.4`; the binary is `crossplane` for every version, including the `crank` releases before v2.3.0 |
+| `golangci/golangci-lint-action` | `setup-golangci-lint`, then `run: golangci-lint run …` | `version` stays; `working-directory` and `args` move to the `run:` step; `only-new-issues`, problem matchers and the action's cache are dropped (ADR-005); `setup-go` must run first |
+| curl-installed `actionlint` / `zizmor` | `setup-actionlint` / `setup-zizmor`, then `run: actionlint` / `run: zizmor …` | shellcheck is the runner image's, not pinned |
 | `8398a7/action-slack` | `slack-notify` | the `SLACK_WEBHOOK_URL` / `GITHUB_TOKEN` env vars become the `webhook-url` / `github-token` inputs; `custom_payload` becomes `custom-payload` and must be strict JSON (it was evaluated as JavaScript) |
 | `peter-evans/repository-dispatch` | `repository-dispatch` | |
 | `peter-evans/create-pull-request` | `create-pull-request` | refuses base/default/protected branches; origin must be `https://github.com/<repo>` |

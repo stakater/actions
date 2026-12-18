@@ -266,6 +266,16 @@ What the reviewers left as non-blocking:
   `block` writes the Actions cache (ADR-005). Decide: accept and record, own the agent
   install, or ask upstream. Vendor v2.24.0 with `/revendor` from 2026-12-09.
 - **vendor.sh:** the `vendored:` date in UPSTREAM is not verified (metadata only).
+- **setup-golangci-lint, setup-actionlint, setup-zizmor (A.9):** each upstream publishes a GitHub
+  artifact attestation (SLSA provenance, sigstore, signed by its release workflow) for its
+  release assets; it is used as the cross-check when a checksum enters the table but not
+  verified at run time. Doing so needs a token (`gh attestation verify`) or cosign plus the
+  attestations API; decide whether installers may take a `token` input, then verify it in
+  `install.sh`. `setup-crossplane` has nothing to verify: the CLI is unsigned and its `.sha256`
+  comes from the same bucket as the binary.
+- **ci.yaml** installs actionlint and zizmor through `hack/install-tools.sh` with its own pins;
+  once A.9 is released, decide whether `ci.yaml` should use `setup-actionlint` and
+  `setup-zizmor` at the workflow's own commit (ADR-008 §5) and drop the duplicate pins.
 - **Renovate:** the config has not been run through `renovate-config-validator` or seen
   opening a PR.
 

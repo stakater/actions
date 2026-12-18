@@ -6,6 +6,18 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+### Added
+- `setup-crossplane`: install the Crossplane CLI by pinned sha256 from the upstream's published
+  `.sha256`, as `crossplane` for both URL schemes (`crank` from `releases.crossplane.io` before
+  v2.3.0, `crossplane` from `cli.crossplane.io` from v2.3.0); replaces `curl … install.sh | sh`
+  in callers (A.9).
+- `setup-golangci-lint`: install golangci-lint by pinned sha256 from the release checksums file;
+  replaces `golangci/golangci-lint-action` (install only; no cache, no annotations) (A.9).
+- `setup-actionlint`, `setup-zizmor`: install the workflow linters this repository runs on
+  itself, by pinned sha256 (zizmor publishes no checksums file: its pin is GitHub's recorded
+  asset digest, cross-checked with the upstream's artifact attestation); replaces unverified
+  `curl` in callers (A.9).
+
 ## [0.5.0] - 2026-12-07
 
 ### Added
