@@ -1,0 +1,25 @@
+name: setup-actionlint
+description: Install a pinned, sha256-verified actionlint and put it on PATH. Then run `actionlint` yourself.
+author: Stakater
+inputs:
+  version:
+    description: actionlint version, e.g. v1.7.12 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=rhysd/actionlint
+    default: v1.7.12
+outputs:
+  version:
+    description: The installed actionlint version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the actionlint binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"
