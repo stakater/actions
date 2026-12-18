@@ -150,6 +150,7 @@ and its `make` targets. Contract and caller files: [`docs/pipelines.md`](docs/pi
 | [`setup-oras`](setup-oras/) | installer | `oras-project/setup-oras` | Install oras, PGP-verified checksums (#13) |
 | [`setup-preflight`](setup-preflight/) | installer | `redhat-actions/openshift-tools-installer` (`preflight:`) | Install Red Hat preflight (#13) |
 | [`setup-qemu`](setup-qemu/) | own | `docker/setup-qemu-action` | Register QEMU binfmt, image pinned by digest (#4) |
+| [`setup-scorecard`](setup-scorecard/) | installer | `ossf/scorecard-action` | Install the OpenSSF Scorecard CLI, cosign-verified SLSA provenance; run it and `upload-sarif` yourself (A.10) |
 | [`setup-trivy`](setup-trivy/) | installer | `aquasecurity/trivy-action` | Install trivy, cosign-verified checksums (#6) |
 | [`setup-vale`](setup-vale/) | installer | `(wget in callers)` | Install Vale (#13) |
 | [`setup-yq`](setup-yq/) | installer | `mikefarah/yq` | Install yq (#6) |

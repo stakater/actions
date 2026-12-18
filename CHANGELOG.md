@@ -6,6 +6,13 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+### Added
+- `setup-scorecard`: install the OpenSSF Scorecard CLI by pinned sha256 from the release checksums
+  file, and verify the release's signed SLSA provenance with cosign at run time (identity: the SLSA
+  generic generator, source repository `ossf/scorecard`, source ref the release tag); replaces
+  `ossf/scorecard-action` for callers that run Scorecard and upload the SARIF with `upload-sarif`
+  without publishing to the Scorecard API (A.10).
+
 ## [0.6.0] - 2026-12-18
 
 ### Added
