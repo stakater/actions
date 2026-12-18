@@ -1,0 +1,25 @@
+name: setup-golangci-lint
+description: Install a pinned, sha256-verified golangci-lint and put it on PATH. Then run `golangci-lint run` yourself.
+author: Stakater
+inputs:
+  version:
+    description: golangci-lint version, e.g. v2.16.0 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=golangci/golangci-lint
+    default: v2.16.0
+outputs:
+  version:
+    description: The installed golangci-lint version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the golangci-lint binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"
