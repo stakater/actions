@@ -39,6 +39,7 @@ Always the full commit SHA of a release, with the tag in a comment; Renovate's
 | wget-installed `vale` | `setup-vale`, then `run: vale …` | |
 | `curl … crossplane/crossplane/master/install.sh \| sh` | `setup-crossplane`, then `run: crossplane …` | pin a version (no `current`); `XP_VERSION=v2.1.4` becomes `version: v2.1.4`; the binary is `crossplane` for every version, including the `crank` releases before v2.3.0 |
 | `golangci/golangci-lint-action` | `setup-golangci-lint`, then `run: golangci-lint run …` | `version` stays; `working-directory` and `args` move to the `run:` step; `only-new-issues`, problem matchers and the action's cache are dropped (ADR-005); `setup-go` must run first |
+| `kcl` run from a container image pulled by tag | `setup-kcl`, then `run: kcl …` | pin the CLI version your `kcl.mod` `edition` names; `kcl mod` dependency downloads are the caller's, not verified here |
 | curl-installed `actionlint` / `zizmor` | `setup-actionlint` / `setup-zizmor`, then `run: actionlint` / `run: zizmor …` | shellcheck is the runner image's, not pinned |
 | `8398a7/action-slack` | `slack-notify` | the `SLACK_WEBHOOK_URL` / `GITHUB_TOKEN` env vars become the `webhook-url` / `github-token` inputs; `custom_payload` becomes `custom-payload` and must be strict JSON (it was evaluated as JavaScript) |
 | `peter-evans/repository-dispatch` | `repository-dispatch` | |

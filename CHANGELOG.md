@@ -13,6 +13,8 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
   in callers (A.9).
 - `setup-golangci-lint`: install golangci-lint by pinned sha256 from the release checksums file;
   replaces `golangci/golangci-lint-action` (install only; no cache, no annotations) (A.9).
+- `setup-kcl`: install the KCL CLI by pinned sha256 from the release checksums file; replaces
+  running `kcl` from a container image pulled by tag in callers (A.9).
 - `setup-actionlint`, `setup-zizmor`: install the workflow linters this repository runs on
   itself, by pinned sha256 (zizmor publishes no checksums file: its pin is GitHub's recorded
   asset digest, cross-checked with the upstream's artifact attestation); replaces unverified

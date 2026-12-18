@@ -172,16 +172,16 @@ third-party action except where a third party's own rules forbid it (OpenSSF Sco
   down in the plan.
 
 **Story A.9 — verified installers for the tools a component monorepo still fetches unverified** 🔨 *(approved by the owner 2026-12-18: "installers for the tools a component-monorepo caller still fetches unverified or through third-party actions (crossplane CLI via curl|sh, golangci/golangci-lint-action, and actionlint/zizmor for its workflow lint gate)"; planning: [a9-component-monorepo-installers](planning/a9-component-monorepo-installers.md))*
-*As the maintainer of a component monorepo (Crossplane packages and functions, Helm charts,
-images), I want the Crossplane CLI, golangci-lint, actionlint and zizmor installed by pinned
-checksum from `stakater/actions`, so that its pipelines fetch no tool through `curl | sh` or a
-third-party action.*
-- **Done:** `setup-crossplane`, `setup-golangci-lint`, `setup-actionlint` and `setup-zizmor`
-  merged with tests on amd64 and arm64, negative cases asserting the reason (unknown version,
-  unsupported arch, wrong checksum); each table covers the version the caller pins today
-  (crossplane v2.1.4, golangci-lint v2.10.1, actionlint v1.7.12, zizmor v1.33.1) and the
-  current release; every checksum cross-checked as the planning doc records; `README.md`,
-  `docs/migrating.md` and `CHANGELOG.md` updated.
+*As the maintainer of a component monorepo (Crossplane packages and functions, KCL modules,
+Helm charts, images), I want the Crossplane CLI, golangci-lint, the KCL CLI, actionlint and
+zizmor installed by pinned checksum from `stakater/actions`, so that its pipelines fetch no
+tool through `curl | sh`, a container image pulled by tag, or a third-party action.*
+- **Done:** `setup-crossplane`, `setup-golangci-lint`, `setup-kcl`, `setup-actionlint` and
+  `setup-zizmor` merged with tests on amd64 and arm64, negative cases asserting the reason
+  (unknown version, unsupported arch, wrong checksum); each table covers the version the
+  caller pins today (crossplane v2.1.4, golangci-lint v2.10.1, kcl v0.11.2, actionlint
+  v1.7.12, zizmor v1.33.1) and the current release; every checksum cross-checked as the
+  planning doc records; `README.md`, `docs/migrating.md` and `CHANGELOG.md` updated.
 
 **Story DX.3 — adoption questions answered in the repository** 🔨 *(asked by the owner 2026-12-05: "answer each question separately … documented in the actions repo")*
 *As a team about to migrate, I want to know how to migrate, what the tests prove, what
@@ -271,8 +271,9 @@ What the reviewers left as non-blocking:
   release assets; it is used as the cross-check when a checksum enters the table but not
   verified at run time. Doing so needs a token (`gh attestation verify`) or cosign plus the
   attestations API; decide whether installers may take a `token` input, then verify it in
-  `install.sh`. `setup-crossplane` has nothing to verify: the CLI is unsigned and its `.sha256`
-  comes from the same bucket as the binary.
+  `install.sh`. `setup-crossplane` and `setup-kcl` have nothing to verify: the Crossplane CLI
+  is unsigned and its `.sha256` comes from the same bucket as the binary; the KCL CLI releases
+  with GoReleaser without signing or attesting.
 - **ci.yaml** installs actionlint and zizmor through `hack/install-tools.sh` with its own pins;
   once A.9 is released, decide whether `ci.yaml` should use `setup-actionlint` and
   `setup-zizmor` at the workflow's own commit (ADR-008 §5) and drop the duplicate pins.

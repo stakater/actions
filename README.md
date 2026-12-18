@@ -142,6 +142,7 @@ and its `make` targets. Contract and caller files: [`docs/pipelines.md`](docs/pi
 | [`setup-goreleaser`](setup-goreleaser/) | installer | `goreleaser/goreleaser-action` | Install GoReleaser, cosign-verified (#3) |
 | [`setup-helm`](setup-helm/) | installer | `azure/setup-helm` | Install Helm v3/v4 (#6) |
 | [`setup-helm-unittest`](setup-helm-unittest/) | installer | `d3adb5/helm-unittest-action` | Install the helm-unittest plugin without its unverified hook (#6) |
+| [`setup-kcl`](setup-kcl/) | installer | `(a container image in callers)` | Install the KCL CLI (A.9) |
 | [`setup-kind`](setup-kind/) | installer | `(curl in callers)` | Install kind (#6) |
 | [`setup-kubectl`](setup-kubectl/) | installer | `(curl in callers)` | Install kubectl (#6) |
 | [`setup-operator-sdk`](setup-operator-sdk/) | installer | `redhat-actions/openshift-tools-installer` (`operator-sdk:`) | Install operator-sdk, PGP-verified checksums (#13) |
