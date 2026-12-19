@@ -1,0 +1,3 @@
+# A tag plus a digest is pinned; USER by name.
+FROM docker.io/library/debian:bookworm-slim@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+USER nobody

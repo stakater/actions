@@ -1,0 +1,2 @@
+bad/user.Dockerfile # first
+./bad/user.Dockerfile # second, same file
