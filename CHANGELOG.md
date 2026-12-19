@@ -7,6 +7,12 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 ## [Unreleased]
 
 ### Added
+- `check-dockerfile`: fail a pull request whose Dockerfiles pull a base image by tag instead of
+  digest (`from-digest`), from a registry not on an allow-list (`from-registry`), by `latest`
+  (`no-latest`), run as root in the final stage (`user`) or pipe a download into a shell
+  (`no-pipe-to-shell`); a `baseline` file lists files with known findings (`KNOWN`, with a reason
+  each) and fails when an entry is stale (`FIXED`), so it only shrinks; output `findings`. Replaces
+  `hadolint/hadolint-action` for these rules and the per-repository scripts (A.11).
 - `check-helm-secrets`: fail a pull request whose Helm chart Secret templates carry a literal
   value under `data:` or `stringData:` (an inline or block-scalar value with no template
   expression; rule `literal-secret-data`), scanned as text so template-wrapped documents and

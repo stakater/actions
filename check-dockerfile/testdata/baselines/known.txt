@@ -1,0 +1,2 @@
+# One file with known debt; its findings are KNOWN and do not fail.
+bad/user.Dockerfile # set USER in the runtime stage, tracked in the image-hardening story
