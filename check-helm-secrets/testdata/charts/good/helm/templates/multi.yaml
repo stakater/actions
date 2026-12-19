@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  template:
+    spec:
+      containers:
+        - name: app
+          env:
+            - name: LITERAL_IN_A_DEPLOYMENT
+              value: not-a-secret-entry
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: templated
+data:
+  key: {{ .Values.key | b64enc }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: whole-block
+data: {{- toYaml .Values.secretData | nindent 2 }}

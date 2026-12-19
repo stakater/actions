@@ -1,0 +1,1 @@
+charts/good/helm/templates/secret-templated.yaml # already fixed: this entry must be deleted

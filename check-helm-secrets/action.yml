@@ -1,0 +1,32 @@
+name: check-helm-secrets
+description: Fail when a Helm chart's Secret templates carry literal values under data or stringData (a value with no template expression), with a baseline that only shrinks (replaces per-repository scripts).
+inputs:
+  glob:
+    description: "Shell globs of chart directories, one per line, relative to the working directory (`**` crosses directories). Each chart's `templates/` is scanned recursively for `*.yaml`, `*.yml` and `*.tpl`. `.git/` is never scanned."
+    required: false
+    default: "*/helm"
+  charts:
+    description: "Chart directories to check, one per line, in addition to (or instead of) the globs. A path that is not a directory fails the step."
+    required: false
+    default: ""
+  baseline:
+    description: "Path of a file listing template files with known findings, one `<path> # <reason>` per line. Their findings are reported as KNOWN and do not fail; a listed file without findings fails until its entry is deleted."
+    required: false
+    default: ""
+outputs:
+  findings:
+    description: Number of NEW findings (not counting KNOWN).
+    value: ${{ steps.check.outputs.findings }}
+runs:
+  using: composite
+  steps:
+    - name: Check Secret templates
+      id: check
+      shell: bash
+      env:
+        IN_GLOB: ${{ inputs.glob }}
+        IN_CHARTS: ${{ inputs.charts }}
+        IN_BASELINE: ${{ inputs.baseline }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/check.sh"

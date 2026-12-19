@@ -1,0 +1,2 @@
+# Used by the test workflow: a listed file with no findings must be reported FIXED.
+check-helm-secrets/testdata/charts/good/helm/templates/secret-templated.yaml # already fixed: this entry must be deleted

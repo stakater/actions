@@ -1,0 +1,2 @@
+# Used by the test workflow, which runs the action from the repository root.
+check-helm-secrets/testdata/charts/bad/helm/templates/inline.yaml # fixture with known debt: move the credentials to values

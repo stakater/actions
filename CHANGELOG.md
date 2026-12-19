@@ -6,6 +6,14 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+### Added
+- `check-helm-secrets`: fail a pull request whose Helm chart Secret templates carry a literal
+  value under `data:` or `stringData:` (an inline or block-scalar value with no template
+  expression; rule `literal-secret-data`), scanned as text so template-wrapped documents and
+  `.tpl` helpers count; the value is never printed whole; a `baseline` file lists templates with
+  known findings (`KNOWN`, with a reason each) and fails when an entry is stale (`FIXED`), so it
+  only shrinks; output `findings`. Replaces per-repository scripts (A.12).
+
 ## [0.7.0] - 2026-12-19
 
 ### Added

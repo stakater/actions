@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+spec:
+  replicas: 1
+---
+# kind after data
+apiVersion: v1
+stringData:
+  key: literal-after-kind-comes-later
+metadata:
+  name: late-kind
+kind: Secret
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: wrapped
+{{- if .Values.wrapped }}
+data:
+{{- if .Values.extra }}
+  extra: ZXh0cmE=
+{{- end }}
+  fine: {{ .Values.fine }}
+{{- end }}
