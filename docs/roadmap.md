@@ -197,7 +197,7 @@ without `ossf/scorecard-action` or any other third-party action.*
   `docs/security-model.md` and `CHANGELOG.md` updated. Not in scope: publishing to the
   Scorecard API (no public score or badge), which only `ossf/scorecard-action` can do.
 
-**Story A.11 — `check-dockerfile`: a repository gate for Dockerfiles** 🔨 *(approved by the owner 2026-12-19: "remember we should put common stuff in the stakater/actions repository", for the repository gates of a component monorepo; planning: [a11-check-dockerfile](planning/a11-check-dockerfile.md))*
+**Story A.11 — `check-dockerfile`: a repository gate for Dockerfiles** ✅ *(merged #38 (d597716), released in v0.8.0; approved by the owner 2026-12-19: "remember we should put common stuff in the stakater/actions repository", for the repository gates of a component monorepo; planning: [a11-check-dockerfile](planning/a11-check-dockerfile.md))*
 *As the maintainer of a repository that builds container images, I want one action that
 fails a pull request whose Dockerfiles pull a base image by tag instead of digest, from a
 registry we have not approved, by `latest`, run as root, or pipe a download into a shell,
@@ -210,7 +210,7 @@ without a per-repository script or a third-party linter.*
   (fails), an entry without a reason fails; the `findings` output counts the new findings;
   `README.md`, `docs/migrating.md`, `CHANGELOG.md` and the action README written. Not in
   scope: hadolint's rule set beyond these five.
-**Story A.12 — `check-helm-secrets`: no literal values in a chart's Secret templates** 🔨 *(approved by the owner 2026-12-19: "remember we should put common stuff in the stakater/actions repository", for the repository gates of a chart monorepo; planning: [a12-check-helm-secrets](planning/a12-check-helm-secrets.md))*
+**Story A.12 — `check-helm-secrets`: no literal values in a chart's Secret templates** ✅ *(merged #39 (e982dd0), released in v0.8.0; approved by the owner 2026-12-19: "remember we should put common stuff in the stakater/actions repository", for the repository gates of a chart monorepo; planning: [a12-check-helm-secrets](planning/a12-check-helm-secrets.md))*
 *As the maintainer of a repository of Helm charts, I want one action that fails a pull
 request whose Secret templates carry a literal value under `data:` or `stringData:` (a value
 with no template expression), with a baseline that can only shrink, so that no credential,
