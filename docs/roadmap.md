@@ -183,6 +183,20 @@ tool through `curl | sh`, a container image pulled by tag, or a third-party acti
   v1.7.12, zizmor v1.33.1) and the current release; every checksum cross-checked as the
   planning doc records; `README.md`, `docs/migrating.md` and `CHANGELOG.md` updated.
 
+**Story A.10 — a verified installer for the OpenSSF Scorecard CLI** 🔨 *(approved by the owner 2026-12-18: "the goal is to improve the pipeline security, hardening, speed and compliance"; option 3 of the A.8 plan's Scorecard decision; planning: [a10-scorecard-installer](planning/a10-scorecard-installer.md))*
+*As the maintainer of a component monorepo, I want the OpenSSF Scorecard CLI installed by
+pinned checksum and verified provenance from `stakater/actions`, so that its compliance job
+can run Scorecard on a schedule and send the result to code scanning through `upload-sarif`
+without `ossf/scorecard-action` or any other third-party action.*
+- **Done:** `setup-scorecard` merged with tests on amd64 and arm64, negative cases asserting
+  the reason (unknown version, unsupported arch, wrong checksum, wrong signer identity, wrong
+  source repository, corrupted cosign pin); the table covers the current release (v5.7.0) and
+  the previous one (v5.6.0), each checksum cross-checked with GitHub's recorded digest, the
+  signed SLSA provenance and a local hash as the planning doc records; the provenance is
+  verified at run time with cosign; `README.md`, `docs/migrating.md`,
+  `docs/security-model.md` and `CHANGELOG.md` updated. Not in scope: publishing to the
+  Scorecard API (no public score or badge), which only `ossf/scorecard-action` can do.
+
 **Story DX.3 — adoption questions answered in the repository** 🔨 *(asked by the owner 2026-12-05: "answer each question separately … documented in the actions repo")*
 *As a team about to migrate, I want to know how to migrate, what the tests prove, what
 the security checks do and do not cover, and how the rule is enforced, so that nobody

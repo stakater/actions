@@ -1,0 +1,31 @@
+name: setup-scorecard
+description: >-
+  Install a pinned OpenSSF Scorecard CLI (`scorecard`) and put it on PATH. The tarball is checked against a
+  pinned sha256, and the release's SLSA provenance is checked with cosign against Scorecard's release identity.
+  Callers then run `scorecard` themselves.
+author: Stakater
+inputs:
+  version:
+    description: Scorecard version, e.g. v5.7.0 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=ossf/scorecard
+    default: v5.7.0
+outputs:
+  version:
+    description: The installed Scorecard version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the scorecard binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        # cosign that verifies the upstream provenance; same version as setup-cosign's default
+        # renovate: datasource=github-releases depName=sigstore/cosign
+        COSIGN_VERSION: v3.1.6
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"
