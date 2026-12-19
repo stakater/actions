@@ -197,6 +197,20 @@ without `ossf/scorecard-action` or any other third-party action.*
   `docs/security-model.md` and `CHANGELOG.md` updated. Not in scope: publishing to the
   Scorecard API (no public score or badge), which only `ossf/scorecard-action` can do.
 
+**Story A.11 — `check-dockerfile`: a repository gate for Dockerfiles** 🔨 *(approved by the owner 2026-12-19: "remember we should put common stuff in the stakater/actions repository", for the repository gates of a component monorepo; planning: [a11-check-dockerfile](planning/a11-check-dockerfile.md))*
+*As the maintainer of a repository that builds container images, I want one action that
+fails a pull request whose Dockerfiles pull a base image by tag instead of digest, from a
+registry we have not approved, by `latest`, run as root, or pipe a download into a shell,
+with a baseline that can only shrink, so that every repository enforces the same rules
+without a per-repository script or a third-party linter.*
+- **Done:** `check-dockerfile` merged with tests on amd64 and arm64: the good fixture
+  passes, each rule (`from-digest`, `from-registry`, `no-latest`, `user`,
+  `no-pipe-to-shell`) fails on its own fixture with its reason read from the log, the
+  baseline marks a listed file's findings `KNOWN`, a listed file without findings `FIXED`
+  (fails), an entry without a reason fails; the `findings` output counts the new findings;
+  `README.md`, `docs/migrating.md`, `CHANGELOG.md` and the action README written. Not in
+  scope: hadolint's rule set beyond these five.
+
 **Story DX.3 — adoption questions answered in the repository** 🔨 *(asked by the owner 2026-12-05: "answer each question separately … documented in the actions repo")*
 *As a team about to migrate, I want to know how to migrate, what the tests prove, what
 the security checks do and do not cover, and how the rule is enforced, so that nobody

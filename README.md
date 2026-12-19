@@ -119,6 +119,7 @@ and its `make` targets. Contract and caller files: [`docs/pipelines.md`](docs/pi
 | Action | Kind | Replaces | Description |
 |--------|------|----------|-------------|
 | [`attest`](attest/) | vendored | `actions/attest-build-provenance`, `actions/attest` | Build provenance attestation (A.8) |
+| [`check-dockerfile`](check-dockerfile/) | own | `hadolint/hadolint-action` (in part), per-repository scripts | Fail on a Dockerfile whose FROM is not pinned by digest, is from an unapproved registry or is `latest`, that runs as root or pipes a download into a shell; shrinking baseline (A.11) |
 | [`check-semver-increased`](check-semver-increased/) | own | `aleoyakas/check-semver-increased-action` | Fail unless a version increased (#5) |
 | [`checkout`](checkout/) | vendored | `actions/checkout` | Check out a repository (#2) |
 | [`create-pull-request`](create-pull-request/) | own | `peter-evans/create-pull-request` | Commit changes to a branch and open/update a PR (#5) |

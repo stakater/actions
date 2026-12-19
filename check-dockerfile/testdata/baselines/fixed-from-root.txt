@@ -1,0 +1,2 @@
+# Used by the test workflow: a listed file with no findings must be reported FIXED.
+check-dockerfile/testdata/good/Dockerfile # already fixed: this entry must be deleted
