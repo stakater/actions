@@ -183,7 +183,7 @@ tool through `curl | sh`, a container image pulled by tag, or a third-party acti
   v1.7.12, zizmor v1.33.1) and the current release; every checksum cross-checked as the
   planning doc records; `README.md`, `docs/migrating.md` and `CHANGELOG.md` updated.
 
-**Story A.10 — a verified installer for the OpenSSF Scorecard CLI** 🔨 *(approved by the owner 2026-12-18: "the goal is to improve the pipeline security, hardening, speed and compliance"; option 3 of the A.8 plan's Scorecard decision; planning: [a10-scorecard-installer](planning/a10-scorecard-installer.md))*
+**Story A.10 — a verified installer for the OpenSSF Scorecard CLI** ✅ *(merged #36 (c2ded5c), released in v0.7.0; approved by the owner 2026-12-18: "the goal is to improve the pipeline security, hardening, speed and compliance"; option 3 of the A.8 plan's Scorecard decision; planning: [a10-scorecard-installer](planning/a10-scorecard-installer.md))*
 *As the maintainer of a component monorepo, I want the OpenSSF Scorecard CLI installed by
 pinned checksum and verified provenance from `stakater/actions`, so that its compliance job
 can run Scorecard on a schedule and send the result to code scanning through `upload-sarif`

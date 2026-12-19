@@ -6,6 +6,8 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-19
+
 ### Added
 - `setup-scorecard`: install the OpenSSF Scorecard CLI by pinned sha256 from the release checksums
   file, and verify the release's signed SLSA provenance with cosign at run time (identity: the SLSA
@@ -98,7 +100,8 @@ changes for callers" section. Our own replacements implement only the inputs Sta
 callers use; most READMEs list what is not supported, and the action's `inputs:` are
 the complete list. Non-blocking follow-ups from the reviews are in `docs/roadmap.md`.
 
-[Unreleased]: https://github.com/stakater/actions/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/stakater/actions/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/stakater/actions/releases/tag/v0.7.0
 [0.6.0]: https://github.com/stakater/actions/releases/tag/v0.6.0
 [0.5.0]: https://github.com/stakater/actions/releases/tag/v0.5.0
 [0.4.0]: https://github.com/stakater/actions/releases/tag/v0.4.0
