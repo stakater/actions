@@ -210,6 +210,19 @@ without a per-repository script or a third-party linter.*
   (fails), an entry without a reason fails; the `findings` output counts the new findings;
   `README.md`, `docs/migrating.md`, `CHANGELOG.md` and the action README written. Not in
   scope: hadolint's rule set beyond these five.
+**Story A.12 — `check-helm-secrets`: no literal values in a chart's Secret templates** 🔨 *(approved by the owner 2026-12-19: "remember we should put common stuff in the stakater/actions repository", for the repository gates of a chart monorepo; planning: [a12-check-helm-secrets](planning/a12-check-helm-secrets.md))*
+*As the maintainer of a repository of Helm charts, I want one action that fails a pull
+request whose Secret templates carry a literal value under `data:` or `stringData:` (a value
+with no template expression), with a baseline that can only shrink, so that no credential,
+key or page is written into a chart template and shipped in every package and cluster.*
+- **Done:** `check-helm-secrets` merged with tests on amd64 and arm64: templated and empty
+  values and a ConfigMap with literals pass; inline and block-scalar literals, a `kind:`
+  after the block, a template-wrapped block, a multi-document file and a `.tpl` fail with
+  the key and line, the value never printed whole; the baseline marks a listed file's
+  findings `KNOWN`, a listed file without findings `FIXED` (fails), an entry without a
+  reason fails; the `findings` output counts the new findings; `README.md`,
+  `docs/migrating.md`, `CHANGELOG.md` and the action README written. Not in scope:
+  credentials that arrive through `values.yaml`, rendering the chart.
 
 **Story DX.3 — adoption questions answered in the repository** 🔨 *(asked by the owner 2026-12-05: "answer each question separately … documented in the actions repo")*
 *As a team about to migrate, I want to know how to migrate, what the tests prove, what
