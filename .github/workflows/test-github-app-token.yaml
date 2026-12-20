@@ -1,0 +1,89 @@
+name: test-github-app-token
+
+on:
+  pull_request:
+    paths: ['github-app-token/**', 'hack/github-app-token_test.sh', '.github/workflows/test-github-app-token.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    name: github-app-token on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - name: Script cases (positive, scoping, and each refusal reason)
+        run: |
+          set -euo pipefail
+          bash hack/github-app-token_test.sh
+
+      - name: Start the fake GitHub API with a throwaway app key
+        id: fake
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/app"
+          mkdir -p "$d"
+          openssl genrsa -out "$d/app.pem" 2048 2>/dev/null
+          openssl rsa -in "$d/app.pem" -pubout -out "$d/app.pub" 2>/dev/null
+          openssl genrsa -out "$d/other.pem" 2048 2>/dev/null
+          nohup python3 github-app-token/testdata/fake-api.py "$d/app.pub" "$d/requests.log" >"$d/port" 2>"$d/fake.err" &
+          for _ in $(seq 50); do [[ -s "$d/port" ]] && break; sleep 0.1; done
+          echo "url=http://127.0.0.1:$(cat "$d/port")" >>"$GITHUB_OUTPUT"
+          {
+            echo "key<<KEY_EOF"; cat "$d/app.pem"; echo "KEY_EOF"
+            echo "other<<KEY_EOF"; cat "$d/other.pem"; echo "KEY_EOF"
+          } >>"$GITHUB_OUTPUT"
+
+      - id: token
+        uses: ./github-app-token
+        with:
+          app-id: "12345"
+          private-key: ${{ steps.fake.outputs.key }}
+          owner: acme
+          repositories: |
+            app
+            lib
+          permission-contents: write
+          github-api-url: ${{ steps.fake.outputs.url }}
+
+      - name: The action output carries the minted token and the scoped request
+        env:
+          TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          set -euo pipefail
+          test "$TOKEN" = ghs_FAKEtoken0123456789
+          grep -F '"repositories":["app","lib"],"permissions":{"contents":"write"}' "$RUNNER_TEMP/app/requests.log"
+
+      - id: wrong-key
+        uses: ./github-app-token
+        continue-on-error: true
+        with:
+          app-id: "12345"
+          private-key: ${{ steps.fake.outputs.other }}
+          github-api-url: ${{ steps.fake.outputs.url }}
+
+      - name: A key the app does not own produces no token
+        env:
+          OUTCOME: ${{ steps.wrong-key.outcome }}
+          TOKEN: ${{ steps.wrong-key.outputs.token }}
+        run: |
+          set -euo pipefail
+          test "$OUTCOME" = failure
+          test -z "$TOKEN"

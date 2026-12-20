@@ -110,7 +110,7 @@ and its `make` targets. Contract and caller files: [`docs/pipelines.md`](docs/pi
 
 | Kind | Pull request | Release |
 |------|--------------|---------|
-| `go-service` | [`go-service-pr.yaml`](.github/workflows/go-service-pr.yaml) | not built yet (ST.1b) |
+| `go-service` | [`go-service-pr.yaml`](.github/workflows/go-service-pr.yaml) | [`go-service-release.yaml`](.github/workflows/go-service-release.yaml) (images; ⚠️ not yet run end to end, ST.1b) |
 
 ## Actions
 
@@ -129,6 +129,7 @@ and its `make` targets. Contract and caller files: [`docs/pipelines.md`](docs/pi
 | [`docker-login`](docker-login/) | own | `docker/login-action` | Log in to a registry, password via stdin (#4) |
 | [`download-artifact`](download-artifact/) | vendored | `actions/download-artifact` | Download a workflow artifact (#2) |
 | [`ghcr-cleanup`](ghcr-cleanup/) | own | `dataaxiom/ghcr-cleanup-action` | Delete GHCR package versions by tag, safely (#5) |
+| [`github-app-token`](github-app-token/) | own | `actions/create-github-app-token` | Mint a masked, scoped GitHub App installation token (ST.1b) |
 | [`github-script`](github-script/) | vendored | `actions/github-script` | Run JavaScript against the GitHub API (#2) |
 | [`harden-runner`](harden-runner/) | vendored | `step-security/harden-runner` | Per-job egress audit (`egress-policy: audit` only) (E.1) |
 | [`helm-gh-pages`](helm-gh-pages/) | own | `stefanprodan/helm-gh-pages` | Package charts and publish to a gh-pages index (#5) |
