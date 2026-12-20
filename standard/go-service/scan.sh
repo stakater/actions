@@ -16,11 +16,17 @@ sbom="${3:-}"
 [[ -f "$archive" && -n "$platforms" && -n "$sbom" ]] || die "usage: scan.sh <archive.tar> <platforms> <sbom path>"
 variant="$(basename "$archive" .tar)"
 
+# trivy reads an OCI image as a layout directory, not as an archive (2026-12: "index.json:
+# not a directory"), so unpack it first.
+layout="$(mktemp -d)"
+trap 'rm -rf "$layout"' EXIT
+tar -xf "$archive" -C "$layout" || die "cannot unpack $archive"
+
 IFS=, read -ra list <<<"$platforms"
 for p in "${list[@]}"; do
   rc=0
   # --exit-code 3 for findings, so a trivy error (exit 1) is not mistaken for either result.
-  trivy image --quiet --input "$archive" --platform "$p" --scanners vuln --ignore-unfixed \
+  trivy image --quiet --input "$layout" --platform "$p" --scanners vuln --ignore-unfixed \
     --severity HIGH,CRITICAL --ignorefile /dev/null --exit-code 3 || rc=$?
   case "$rc" in
     0) echo "$variant ($p): no fixable HIGH or CRITICAL vulnerabilities" ;;
@@ -29,6 +35,6 @@ for p in "${list[@]}"; do
   esac
 done
 
-trivy image --quiet --input "$archive" --platform "${list[0]}" --format cyclonedx --output "$sbom" \
+trivy image --quiet --input "$layout" --platform "${list[0]}" --format cyclonedx --output "$sbom" \
   || die "trivy could not write the SBOM of $variant"
 echo "$variant: SBOM written ($(basename "$sbom"))"
