@@ -7,6 +7,10 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 ## [Unreleased]
 
 ### Added
+- `.github/workflows/go-service-release.yaml`: the `go-service` standard, release side, images
+  only: build and verify without credentials, publish by digest to GHCR with cosign
+  signature, SBOM and provenance, then tag and release as the release app. Caller,
+  environment and owner steps: `docs/pipelines.md`. ⚠️ Not yet run end to end (ST.1b).
 - `github-app-token`: mint a GitHub App installation token in bash, masked, optionally
   limited to `contents: read|write`; replaces `actions/create-github-app-token` (ST.1b).
 

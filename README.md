@@ -110,7 +110,7 @@ and its `make` targets. Contract and caller files: [`docs/pipelines.md`](docs/pi
 
 | Kind | Pull request | Release |
 |------|--------------|---------|
-| `go-service` | [`go-service-pr.yaml`](.github/workflows/go-service-pr.yaml) | not built yet (ST.1b) |
+| `go-service` | [`go-service-pr.yaml`](.github/workflows/go-service-pr.yaml) | [`go-service-release.yaml`](.github/workflows/go-service-release.yaml) (images; ⚠️ not yet run end to end, ST.1b) |
 
 ## Actions
 

@@ -6,7 +6,7 @@ else (tools, order of steps, security controls) lives here and is reviewed here.
 
 | Kind | Pull request | Release |
 |---|---|---|
-| `go-service` | `go-service-pr.yaml` (ST.1a) | `go-service-release.yaml` (ST.1b, not built yet) |
+| `go-service` | `go-service-pr.yaml` (ST.1a) | `go-service-release.yaml` (ST.1b: images only; ⚠️ not yet run end to end) |
 
 Other kinds follow in ST.3 and ST.4.
 
@@ -80,6 +80,76 @@ never from a download inside the Makefile without a checksum.
   standard, by PR here, or an owned, expiring exception (ADR-009).
 - Extras such as a label-triggered load test or docs checks are not part of the PR
   standard yet.
+
+### Releasing (images)
+
+A maintainer releases by dispatching the repository's `release` workflow with a version.
+The standard checks it, builds, verifies, publishes and only then tags. Charts, binaries,
+Docker Hub and downstream dispatch come in ST.1d and ST.1e.
+
+`.github/workflows/release.yaml` in the repository:
+
+```yaml
+name: release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, e.g. 2.1.0 or 2.1.0-rc.1
+        required: true
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  standard:
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: stakater/actions/.github/workflows/go-service-release.yaml@<full sha> # vX.Y.Z
+    with:
+      version: ${{ inputs.version }}
+      platforms: linux/amd64,linux/arm64   # optional; this is the default
+      primary-variant: distroless          # optional; the archive published without a suffix
+```
+
+| Job | Holds | Does |
+|---|---|---|
+| `prepare` | nothing | Refuses a run not on the default branch; the version must be SemVer without build metadata, new, and greater than the last release of its major line. |
+| `build` | nothing | `make docker-build PLATFORMS=… IMAGE_DIR=… VERSION=<version>` at the dispatched commit. |
+| `verify` | nothing | Per archive: digest, a vulnerability gate (fixable HIGH or CRITICAL on any platform fails; the repository's `.trivyignore` is not used) and a CycloneDX SBOM. |
+| `publish` | `release` environment | Re-checks every digest against `verify`, pushes by digest to `ghcr.io/<owner>/<repo>` (lowercase; not configurable), signs with cosign (keyless), attaches the SBOM, records build provenance. Runs no repository code. |
+| `release` | `release` environment | Creates the Git tag at the dispatched commit and the GitHub release (pre-release if the version has a `-`), as the release GitHub App; revokes its token. |
+
+Tags: the primary variant gets `v<version>`, every other variant `v<version>-<variant>`.
+
+**The repository needs, before its first release** (admin steps):
+
+1. `main` (the default branch) protected by a branch protection rule.
+2. An environment `release`, deployment branches = protected branches only, with secrets
+   `GHCR_TOKEN` (classic token, `write:packages`, of the machine account),
+   `RELEASE_APP_ID` and `RELEASE_APP_PRIVATE_KEY` (the release GitHub App, installed on the
+   repository with contents: write).
+3. A tag ruleset `v*` restricting creation, update and deletion, bypass: the release App.
+4. Immutable releases on.
+5. After the first release: the package's Actions access read-only, not inherited from the
+   repository.
+
+Why each one exists: `docs/threat-model-publishing.md`.
+
+**Verifying an image** (the release notes print it with the real digest):
+
+```sh
+cosign verify ghcr.io/<owner>/<repo>@<digest> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github\.com/stakater/actions/\.github/workflows/go-service-release\.yaml@' \
+  --certificate-github-workflow-repository <owner>/<repo>
+```
+
+The identity says the go-service standard signed it; the workflow repository says which
+repository it was built from (threat model P4).
 
 ### Example
 
