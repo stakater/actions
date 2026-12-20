@@ -1,0 +1,2 @@
+# One file with known debt; its findings are KNOWN and do not fail.
+charts/bad/helm/templates/inline.yaml # move the credentials to values, tracked in the chart-hardening story

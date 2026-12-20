@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: literal-config
+data:
+  # a ConfigMap may carry literals
+  LOG_LEVEL: info
+  page.html: |
+    <html><body>hello</body></html>

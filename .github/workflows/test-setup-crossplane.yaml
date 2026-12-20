@@ -1,0 +1,108 @@
+name: test-setup-crossplane
+
+on:
+  pull_request:
+    paths: ['setup-crossplane/**', '.github/workflows/test-setup-crossplane.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  install:
+    name: install ${{ matrix.version }} on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        version: [v2.5.1, v2.1.4, 2.5.1]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - id: setup
+        uses: ./setup-crossplane
+        with:
+          version: ${{ matrix.version }}
+
+      - name: Assert crossplane is installed at the requested version
+        env:
+          WANT: ${{ matrix.version }}
+          OUT_VERSION: ${{ steps.setup.outputs.version }}
+          OUT_PATH: ${{ steps.setup.outputs.path }}
+        run: |
+          set -euo pipefail
+          test "$OUT_VERSION" = "v${WANT#v}"
+          test "$(command -v crossplane)" = "$OUT_PATH/crossplane"
+          crossplane version --client | tee /dev/stderr | grep -F "${WANT#v}"
+
+  default-and-failures:
+    name: default version and failure reasons on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - id: default
+        uses: ./setup-crossplane
+
+      - name: Assert the default version is installed
+        env:
+          OUT_VERSION: ${{ steps.default.outputs.version }}
+        run: |
+          set -euo pipefail
+          test -n "$OUT_VERSION"
+          crossplane version --client | tee /dev/stderr | grep -F "${OUT_VERSION#v}"
+
+      - name: Failure cases fail for the stated reason
+        env:
+          DEFAULT: ${{ steps.default.outputs.version }}
+        run: |
+          set -euo pipefail
+          # expect_fail <message> <script> [VAR=value ...]: the script must fail AND say <message>
+          expect_fail() {
+            local want=$1 script=$2 out
+            shift 2
+            if out=$(env GITHUB_PATH="$RUNNER_TEMP/neg-path" GITHUB_OUTPUT="$RUNNER_TEMP/neg-out" "$@" bash "$script" 2>&1); then
+              printf '%s\n' "$out"
+              echo "::error::$script succeeded; expected failure with: $want"
+              exit 1
+            fi
+            if ! grep -qF -- "$want" <<<"$out"; then
+              printf '%s\n' "$out"
+              echo "::error::$script failed, but not with: $want"
+              exit 1
+            fi
+            echo "ok: $script failed with: $(grep -F -- "$want" <<<"$out" | tail -1 | sed 's/::error:://')"
+          }
+          export VERSION="$DEFAULT"
+          expect_fail "no checksum for crossplane v0.0.0-bogus linux/" setup-crossplane/install.sh VERSION=v0.0.0-bogus
+          expect_fail "supports linux/amd64 and linux/arm64 only, not Linux/X86" setup-crossplane/install.sh RUNNER_ARCH=X86
+          sed -E 's/sha=[0-9a-f]{64}/sha=0000000000000000000000000000000000000000000000000000000000000000/' setup-crossplane/install.sh > setup-crossplane/zeroed.sh
+          # both URL schemes: crossplane from cli.crossplane.io (the default) and crank from releases.crossplane.io (v2.1.4)
+          expect_fail "sha256 mismatch for crossplane linux_" setup-crossplane/zeroed.sh
+          expect_fail "sha256 mismatch for crank linux_" setup-crossplane/zeroed.sh VERSION=v2.1.4

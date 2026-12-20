@@ -119,6 +119,8 @@ and its `make` targets. Contract and caller files: [`docs/pipelines.md`](docs/pi
 | Action | Kind | Replaces | Description |
 |--------|------|----------|-------------|
 | [`attest`](attest/) | vendored | `actions/attest-build-provenance`, `actions/attest` | Build provenance attestation (A.8) |
+| [`check-dockerfile`](check-dockerfile/) | own | `hadolint/hadolint-action` (in part), per-repository scripts | Fail on a Dockerfile whose FROM is not pinned by digest, is from an unapproved registry or is `latest`, that runs as root or pipes a download into a shell; shrinking baseline (A.11) |
+| [`check-helm-secrets`](check-helm-secrets/) | own | per-repository scripts | Fail on a literal value under `data:`/`stringData:` in a chart's Secret templates; shrinking baseline (A.12) |
 | [`check-semver-increased`](check-semver-increased/) | own | `aleoyakas/check-semver-increased-action` | Fail unless a version increased (#5) |
 | [`checkout`](checkout/) | vendored | `actions/checkout` | Check out a repository (#2) |
 | [`create-pull-request`](create-pull-request/) | own | `peter-evans/create-pull-request` | Commit changes to a branch and open/update a PR (#5) |
@@ -135,11 +137,15 @@ and its `make` targets. Contract and caller files: [`docs/pipelines.md`](docs/pi
 | [`repository-dispatch`](repository-dispatch/) | own | `peter-evans/repository-dispatch` | Send a repository_dispatch event (#5) |
 | [`semver-tag`](semver-tag/) | own | `anothrNick/github-tag-action` | Compute and create the next semver tag (#5) |
 | [`setup-buildx`](setup-buildx/) | own | `docker/setup-buildx-action` | docker-container builder, BuildKit pinned by digest (#4) |
+| [`setup-actionlint`](setup-actionlint/) | installer | `(curl in callers)` | Install actionlint (A.9) |
 | [`setup-cosign`](setup-cosign/) | installer | `sigstore/cosign-installer` | Install cosign (#6) |
+| [`setup-crossplane`](setup-crossplane/) | installer | `(curl in callers)` | Install the Crossplane CLI, `crank` and `crossplane` URL schemes (A.9) |
 | [`setup-go`](setup-go/) | own | `actions/setup-go` | Install Go, verified; no cache; GOTOOLCHAIN=local (#3) |
+| [`setup-golangci-lint`](setup-golangci-lint/) | installer | `golangci/golangci-lint-action` | Install golangci-lint; run it yourself (A.9) |
 | [`setup-goreleaser`](setup-goreleaser/) | installer | `goreleaser/goreleaser-action` | Install GoReleaser, cosign-verified (#3) |
 | [`setup-helm`](setup-helm/) | installer | `azure/setup-helm` | Install Helm v3/v4 (#6) |
 | [`setup-helm-unittest`](setup-helm-unittest/) | installer | `d3adb5/helm-unittest-action` | Install the helm-unittest plugin without its unverified hook (#6) |
+| [`setup-kcl`](setup-kcl/) | installer | `(a container image in callers)` | Install the KCL CLI (A.9) |
 | [`setup-kind`](setup-kind/) | installer | `(curl in callers)` | Install kind (#6) |
 | [`setup-kubectl`](setup-kubectl/) | installer | `(curl in callers)` | Install kubectl (#6) |
 | [`setup-operator-sdk`](setup-operator-sdk/) | installer | `redhat-actions/openshift-tools-installer` (`operator-sdk:`) | Install operator-sdk, PGP-verified checksums (#13) |
@@ -147,9 +153,11 @@ and its `make` targets. Contract and caller files: [`docs/pipelines.md`](docs/pi
 | [`setup-oras`](setup-oras/) | installer | `oras-project/setup-oras` | Install oras, PGP-verified checksums (#13) |
 | [`setup-preflight`](setup-preflight/) | installer | `redhat-actions/openshift-tools-installer` (`preflight:`) | Install Red Hat preflight (#13) |
 | [`setup-qemu`](setup-qemu/) | own | `docker/setup-qemu-action` | Register QEMU binfmt, image pinned by digest (#4) |
+| [`setup-scorecard`](setup-scorecard/) | installer | `ossf/scorecard-action` | Install the OpenSSF Scorecard CLI, cosign-verified SLSA provenance; run it and `upload-sarif` yourself (A.10) |
 | [`setup-trivy`](setup-trivy/) | installer | `aquasecurity/trivy-action` | Install trivy, cosign-verified checksums (#6) |
 | [`setup-vale`](setup-vale/) | installer | `(wget in callers)` | Install Vale (#13) |
 | [`setup-yq`](setup-yq/) | installer | `mikefarah/yq` | Install yq (#6) |
+| [`setup-zizmor`](setup-zizmor/) | installer | `(curl in callers)` | Install zizmor (A.9) |
 | [`slack-notify`](slack-notify/) | own | `8398a7/action-slack` | Post a job status to a Slack webhook (#5) |
 | [`upload-sarif`](upload-sarif/) | own | `github/codeql-action/upload-sarif` | Upload a SARIF file to code scanning (A.8) |
 | [`upload-artifact`](upload-artifact/) | vendored | `actions/upload-artifact` | Upload a workflow artifact (#2) |

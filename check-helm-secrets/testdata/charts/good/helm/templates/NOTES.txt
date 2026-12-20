@@ -1,0 +1,3 @@
+kind: Secret
+data:
+  ignored: this-file-is-not-yaml

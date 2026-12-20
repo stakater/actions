@@ -10,6 +10,47 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 - `github-app-token`: mint a GitHub App installation token in bash, masked, optionally
   limited to `contents: read|write`; replaces `actions/create-github-app-token` (ST.1b).
 
+## [0.8.0] - 2026-12-20
+
+### Added
+- `check-dockerfile`: fail a pull request whose Dockerfiles pull a base image by tag instead of
+  digest (`from-digest`), from a registry not on an allow-list (`from-registry`), by `latest`
+  (`no-latest`), run as root in the final stage (`user`) or pipe a download into a shell
+  (`no-pipe-to-shell`); a `baseline` file lists files with known findings (`KNOWN`, with a reason
+  each) and fails when an entry is stale (`FIXED`), so it only shrinks; output `findings`. Replaces
+  `hadolint/hadolint-action` for these rules and the per-repository scripts (A.11).
+- `check-helm-secrets`: fail a pull request whose Helm chart Secret templates carry a literal
+  value under `data:` or `stringData:` (an inline or block-scalar value with no template
+  expression; rule `literal-secret-data`), scanned as text so template-wrapped documents and
+  `.tpl` helpers count; the value is never printed whole; a `baseline` file lists templates with
+  known findings (`KNOWN`, with a reason each) and fails when an entry is stale (`FIXED`), so it
+  only shrinks; output `findings`. Replaces per-repository scripts (A.12).
+
+## [0.7.0] - 2026-12-19
+
+### Added
+- `setup-scorecard`: install the OpenSSF Scorecard CLI by pinned sha256 from the release checksums
+  file, and verify the release's signed SLSA provenance with cosign at run time (identity: the SLSA
+  generic generator, source repository `ossf/scorecard`, source ref the release tag); replaces
+  `ossf/scorecard-action` for callers that run Scorecard and upload the SARIF with `upload-sarif`
+  without publishing to the Scorecard API (A.10).
+
+## [0.6.0] - 2026-12-18
+
+### Added
+- `setup-crossplane`: install the Crossplane CLI by pinned sha256 from the upstream's published
+  `.sha256`, as `crossplane` for both URL schemes (`crank` from `releases.crossplane.io` before
+  v2.3.0, `crossplane` from `cli.crossplane.io` from v2.3.0); replaces `curl … install.sh | sh`
+  in callers (A.9).
+- `setup-golangci-lint`: install golangci-lint by pinned sha256 from the release checksums file;
+  replaces `golangci/golangci-lint-action` (install only; no cache, no annotations) (A.9).
+- `setup-kcl`: install the KCL CLI by pinned sha256 from the release checksums file; replaces
+  running `kcl` from a container image pulled by tag in callers (A.9).
+- `setup-actionlint`, `setup-zizmor`: install the workflow linters this repository runs on
+  itself, by pinned sha256 (zizmor publishes no checksums file: its pin is GitHub's recorded
+  asset digest, cross-checked with the upstream's artifact attestation); replaces unverified
+  `curl` in callers (A.9).
+
 ## [0.5.0] - 2026-12-07
 
 ### Added
@@ -79,7 +120,10 @@ changes for callers" section. Our own replacements implement only the inputs Sta
 callers use; most READMEs list what is not supported, and the action's `inputs:` are
 the complete list. Non-blocking follow-ups from the reviews are in `docs/roadmap.md`.
 
-[Unreleased]: https://github.com/stakater/actions/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/stakater/actions/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/stakater/actions/releases/tag/v0.8.0
+[0.7.0]: https://github.com/stakater/actions/releases/tag/v0.7.0
+[0.6.0]: https://github.com/stakater/actions/releases/tag/v0.6.0
 [0.5.0]: https://github.com/stakater/actions/releases/tag/v0.5.0
 [0.4.0]: https://github.com/stakater/actions/releases/tag/v0.4.0
 [0.3.0]: https://github.com/stakater/actions/releases/tag/v0.3.0

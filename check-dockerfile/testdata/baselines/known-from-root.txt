@@ -1,0 +1,2 @@
+# Used by the test workflow, which runs the action from the repository root.
+check-dockerfile/testdata/bad/user.Dockerfile # fixture with known debt: set USER in the runtime stage

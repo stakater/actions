@@ -1,0 +1,93 @@
+name: test-check-dockerfile
+
+on:
+  pull_request:
+    paths: ['check-dockerfile/**', '.github/workflows/test-check-dockerfile.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions: {}
+    env:
+      APPROVED: |
+        ghcr.io/stakater/ubi
+        registry.redhat.io
+        docker.io/library/debian
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # Every rule on its own fixture, the baseline states and the refusals, with the expected
+      # lines asserted (check-dockerfile/testdata).
+      - name: Every case against the fixtures
+        run: |
+          set -euo pipefail
+          check-dockerfile/testdata/test.sh
+
+      - name: The good fixtures pass through the action
+        id: good
+        uses: ./check-dockerfile # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          glob: check-dockerfile/testdata/good/Dockerfile*
+          approved-registries: ${{ env.APPROVED }}
+
+      - name: The bad fixtures fail through the action (every rule)
+        id: bad
+        continue-on-error: true
+        uses: ./check-dockerfile # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          glob: check-dockerfile/testdata/bad/*.Dockerfile
+          approved-registries: ${{ env.APPROVED }}
+
+      - name: A baselined file is KNOWN and does not count
+        id: known
+        continue-on-error: true
+        uses: ./check-dockerfile # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          glob: |
+            check-dockerfile/testdata/bad/user.Dockerfile
+            check-dockerfile/testdata/bad/pipe.Dockerfile
+          baseline: check-dockerfile/testdata/baselines/known-from-root.txt
+
+      - name: A baselined file without findings is FIXED and fails
+        id: fixed
+        continue-on-error: true
+        uses: ./check-dockerfile # zizmor: ignore[self-repository] repo convention is ./<name> after bootstrap
+        with:
+          glob: check-dockerfile/testdata/good/Dockerfile*
+          approved-registries: ${{ env.APPROVED }}
+          baseline: check-dockerfile/testdata/baselines/fixed-from-root.txt
+
+      - name: Assert outcomes and the findings output
+        env:
+          GOOD: ${{ steps.good.outputs.findings }}
+          BAD: ${{ steps.bad.outcome }}
+          BAD_N: ${{ steps.bad.outputs.findings }}
+          KNOWN: ${{ steps.known.outcome }}
+          KNOWN_N: ${{ steps.known.outputs.findings }}
+          FIXED: ${{ steps.fixed.outcome }}
+          FIXED_N: ${{ steps.fixed.outputs.findings }}
+        run: |
+          set -euo pipefail
+          echo "good findings=$GOOD; bad=$BAD findings=$BAD_N; known=$KNOWN findings=$KNOWN_N; fixed=$FIXED findings=$FIXED_N"
+          test "$GOOD" = 0
+          test "$BAD" = failure && test "$BAD_N" = 20
+          # pipe.Dockerfile's 5 findings are new; user.Dockerfile's 1 is known
+          test "$KNOWN" = failure && test "$KNOWN_N" = 5
+          # nothing new, but the stale entry fails the step
+          test "$FIXED" = failure && test "$FIXED_N" = 0

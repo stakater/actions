@@ -1,0 +1,25 @@
+name: setup-kcl
+description: Install a pinned, sha256-verified KCL CLI (`kcl`) and put it on PATH. Then run `kcl` yourself.
+author: Stakater
+inputs:
+  version:
+    description: KCL CLI version, e.g. v0.13.3 (leading v optional). Must be in the checksum table in install.sh.
+    # renovate: datasource=github-releases depName=kcl-lang/cli
+    default: v0.13.3
+outputs:
+  version:
+    description: The installed KCL CLI version (with leading v).
+    value: ${{ steps.install.outputs.version }}
+  path:
+    description: Directory holding the kcl binary (already appended to PATH).
+    value: ${{ steps.install.outputs.path }}
+runs:
+  using: composite
+  steps:
+    - id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/install.sh"

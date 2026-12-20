@@ -1,0 +1,32 @@
+name: check-dockerfile
+description: Fail when a Dockerfile pulls a base image by tag instead of digest, from an unapproved registry or by latest, runs as root, or pipes a download into a shell; with a baseline that only shrinks (replaces hadolint/hadolint-action in part, and per-repository scripts).
+inputs:
+  glob:
+    description: "Shell globs of the Dockerfiles to check, one per line, relative to the working directory (`**` crosses directories). `.git/` is never scanned."
+    required: false
+    default: "**/Dockerfile*"
+  approved-registries:
+    description: "Registries or image-name prefixes a FROM may use, one per line (e.g. `ghcr.io/stakater/ubi`, `registry.redhat.io`). An image without a registry is Docker Hub (`docker.io/library/<name>` or `docker.io/<ns>/<name>`). Empty turns the from-registry rule off."
+    required: false
+    default: ""
+  baseline:
+    description: "Path of a file listing Dockerfiles with known findings, one `<path> # <reason>` per line. Their findings are reported as KNOWN and do not fail; a listed file without findings fails until its entry is deleted."
+    required: false
+    default: ""
+outputs:
+  findings:
+    description: Number of NEW findings (not counting KNOWN).
+    value: ${{ steps.check.outputs.findings }}
+runs:
+  using: composite
+  steps:
+    - name: Check Dockerfiles
+      id: check
+      shell: bash
+      env:
+        IN_GLOB: ${{ inputs.glob }}
+        IN_APPROVED_REGISTRIES: ${{ inputs.approved-registries }}
+        IN_BASELINE: ${{ inputs.baseline }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/check.sh"

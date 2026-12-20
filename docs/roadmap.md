@@ -171,6 +171,59 @@ third-party action except where a third party's own rules forbid it (OpenSSF Sco
   `run:` step and `upload-artifact`; the Scorecard job's limits and options are written
   down in the plan.
 
+**Story A.9 — verified installers for the tools a component monorepo still fetches unverified** ✅ *(merged #34 (7ab1329), released in v0.6.0; approved by the owner 2026-12-18: "installers for the tools a component-monorepo caller still fetches unverified or through third-party actions (crossplane CLI via curl|sh, golangci/golangci-lint-action, and actionlint/zizmor for its workflow lint gate)"; planning: [a9-component-monorepo-installers](planning/a9-component-monorepo-installers.md))*
+*As the maintainer of a component monorepo (Crossplane packages and functions, KCL modules,
+Helm charts, images), I want the Crossplane CLI, golangci-lint, the KCL CLI, actionlint and
+zizmor installed by pinned checksum from `stakater/actions`, so that its pipelines fetch no
+tool through `curl | sh`, a container image pulled by tag, or a third-party action.*
+- **Done:** `setup-crossplane`, `setup-golangci-lint`, `setup-kcl`, `setup-actionlint` and
+  `setup-zizmor` merged with tests on amd64 and arm64, negative cases asserting the reason
+  (unknown version, unsupported arch, wrong checksum); each table covers the version the
+  caller pins today (crossplane v2.1.4, golangci-lint v2.10.1, kcl v0.11.2, actionlint
+  v1.7.12, zizmor v1.33.1) and the current release; every checksum cross-checked as the
+  planning doc records; `README.md`, `docs/migrating.md` and `CHANGELOG.md` updated.
+
+**Story A.10 — a verified installer for the OpenSSF Scorecard CLI** ✅ *(merged #36 (c2ded5c), released in v0.7.0; approved by the owner 2026-12-18: "the goal is to improve the pipeline security, hardening, speed and compliance"; option 3 of the A.8 plan's Scorecard decision; planning: [a10-scorecard-installer](planning/a10-scorecard-installer.md))*
+*As the maintainer of a component monorepo, I want the OpenSSF Scorecard CLI installed by
+pinned checksum and verified provenance from `stakater/actions`, so that its compliance job
+can run Scorecard on a schedule and send the result to code scanning through `upload-sarif`
+without `ossf/scorecard-action` or any other third-party action.*
+- **Done:** `setup-scorecard` merged with tests on amd64 and arm64, negative cases asserting
+  the reason (unknown version, unsupported arch, wrong checksum, wrong signer identity, wrong
+  source repository, corrupted cosign pin); the table covers the current release (v5.7.0) and
+  the previous one (v5.6.0), each checksum cross-checked with GitHub's recorded digest, the
+  signed SLSA provenance and a local hash as the planning doc records; the provenance is
+  verified at run time with cosign; `README.md`, `docs/migrating.md`,
+  `docs/security-model.md` and `CHANGELOG.md` updated. Not in scope: publishing to the
+  Scorecard API (no public score or badge), which only `ossf/scorecard-action` can do.
+
+**Story A.11 — `check-dockerfile`: a repository gate for Dockerfiles** ✅ *(merged #38 (d597716), released in v0.8.0; approved by the owner 2026-12-19: "remember we should put common stuff in the stakater/actions repository", for the repository gates of a component monorepo; planning: [a11-check-dockerfile](planning/a11-check-dockerfile.md))*
+*As the maintainer of a repository that builds container images, I want one action that
+fails a pull request whose Dockerfiles pull a base image by tag instead of digest, from a
+registry we have not approved, by `latest`, run as root, or pipe a download into a shell,
+with a baseline that can only shrink, so that every repository enforces the same rules
+without a per-repository script or a third-party linter.*
+- **Done:** `check-dockerfile` merged with tests on amd64 and arm64: the good fixture
+  passes, each rule (`from-digest`, `from-registry`, `no-latest`, `user`,
+  `no-pipe-to-shell`) fails on its own fixture with its reason read from the log, the
+  baseline marks a listed file's findings `KNOWN`, a listed file without findings `FIXED`
+  (fails), an entry without a reason fails; the `findings` output counts the new findings;
+  `README.md`, `docs/migrating.md`, `CHANGELOG.md` and the action README written. Not in
+  scope: hadolint's rule set beyond these five.
+**Story A.12 — `check-helm-secrets`: no literal values in a chart's Secret templates** ✅ *(merged #39 (e982dd0), released in v0.8.0; approved by the owner 2026-12-19: "remember we should put common stuff in the stakater/actions repository", for the repository gates of a chart monorepo; planning: [a12-check-helm-secrets](planning/a12-check-helm-secrets.md))*
+*As the maintainer of a repository of Helm charts, I want one action that fails a pull
+request whose Secret templates carry a literal value under `data:` or `stringData:` (a value
+with no template expression), with a baseline that can only shrink, so that no credential,
+key or page is written into a chart template and shipped in every package and cluster.*
+- **Done:** `check-helm-secrets` merged with tests on amd64 and arm64: templated and empty
+  values and a ConfigMap with literals pass; inline and block-scalar literals, a `kind:`
+  after the block, a template-wrapped block, a multi-document file and a `.tpl` fail with
+  the key and line, the value never printed whole; the baseline marks a listed file's
+  findings `KNOWN`, a listed file without findings `FIXED` (fails), an entry without a
+  reason fails; the `findings` output counts the new findings; `README.md`,
+  `docs/migrating.md`, `CHANGELOG.md` and the action README written. Not in scope:
+  credentials that arrive through `values.yaml`, rendering the chart.
+
 **Story DX.3 — adoption questions answered in the repository** 🔨 *(asked by the owner 2026-12-05: "answer each question separately … documented in the actions repo")*
 *As a team about to migrate, I want to know how to migrate, what the tests prove, what
 the security checks do and do not cover, and how the rule is enforced, so that nobody
@@ -254,6 +307,17 @@ What the reviewers left as non-blocking:
   `block` writes the Actions cache (ADR-005). Decide: accept and record, own the agent
   install, or ask upstream. Vendor v2.24.0 with `/revendor` from 2026-12-09.
 - **vendor.sh:** the `vendored:` date in UPSTREAM is not verified (metadata only).
+- **setup-golangci-lint, setup-actionlint, setup-zizmor (A.9):** each upstream publishes a GitHub
+  artifact attestation (SLSA provenance, sigstore, signed by its release workflow) for its
+  release assets; it is used as the cross-check when a checksum enters the table but not
+  verified at run time. Doing so needs a token (`gh attestation verify`) or cosign plus the
+  attestations API; decide whether installers may take a `token` input, then verify it in
+  `install.sh`. `setup-crossplane` and `setup-kcl` have nothing to verify: the Crossplane CLI
+  is unsigned and its `.sha256` comes from the same bucket as the binary; the KCL CLI releases
+  with GoReleaser without signing or attesting.
+- **ci.yaml** installs actionlint and zizmor through `hack/install-tools.sh` with its own pins;
+  once A.9 is released, decide whether `ci.yaml` should use `setup-actionlint` and
+  `setup-zizmor` at the workflow's own commit (ADR-008 §5) and drop the duplicate pins.
 - **Renovate:** the config has not been run through `renovate-config-validator` or seen
   opening a PR.
 
