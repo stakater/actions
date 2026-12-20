@@ -1,0 +1,70 @@
+name: test-go-service-scan
+
+# The go-service release's vulnerability gate (standard/go-service/scan.sh, ST.1b) on real
+# multi-platform OCI archives: a clean image passes with an SBOM, a known-vulnerable base is
+# refused for that reason, and a platform the archive lacks is an error, not a pass.
+on:
+  pull_request:
+    paths: ['standard/go-service/**', 'setup-trivy/**', '.github/workflows/test-go-service-scan.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  scan:
+    name: scan gate on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      - uses: ./setup-qemu
+      - uses: ./setup-buildx
+      - uses: ./setup-trivy
+
+      - name: Build the fixtures as multi-platform OCI archives
+        run: |
+          set -euo pipefail
+          for v in clean vulnerable; do
+            docker buildx build --platform linux/amd64,linux/arm64 \
+              --output "type=oci,dest=$RUNNER_TEMP/$v.tar" "standard/go-service/testdata/$v"
+          done
+
+      - name: A clean image passes and gets a CycloneDX SBOM
+        run: |
+          set -euo pipefail
+          standard/go-service/scan.sh "$RUNNER_TEMP/clean.tar" linux/amd64,linux/arm64 "$RUNNER_TEMP/clean.cdx.json"
+          jq -e '.bomFormat == "CycloneDX"' "$RUNNER_TEMP/clean.cdx.json"
+
+      - name: A known-vulnerable base is refused for that reason
+        run: |
+          set -euo pipefail
+          if standard/go-service/scan.sh "$RUNNER_TEMP/vulnerable.tar" linux/amd64,linux/arm64 "$RUNNER_TEMP/v.cdx.json" >"$RUNNER_TEMP/out" 2>&1; then
+            cat "$RUNNER_TEMP/out"; echo "::error::the gate passed a known-vulnerable image"; exit 1
+          fi
+          cat "$RUNNER_TEMP/out"
+          grep -F 'has fixable HIGH or CRITICAL vulnerabilities' "$RUNNER_TEMP/out"
+          test ! -e "$RUNNER_TEMP/v.cdx.json"
+
+      - name: A platform missing from the archive is an error, not a pass
+        run: |
+          set -euo pipefail
+          if standard/go-service/scan.sh "$RUNNER_TEMP/clean.tar" linux/s390x "$RUNNER_TEMP/s.cdx.json" >"$RUNNER_TEMP/out" 2>&1; then
+            cat "$RUNNER_TEMP/out"; echo "::error::scanning an absent platform passed"; exit 1
+          fi
+          cat "$RUNNER_TEMP/out"
+          grep -F 'trivy could not scan' "$RUNNER_TEMP/out"
