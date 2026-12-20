@@ -142,18 +142,11 @@ jobs:
           sboms="$RUNNER_TEMP/sboms"
           mkdir -p "$sboms"
           digests='{}'
-          IFS=, read -ra platforms <<<"$PLATFORMS"
           for a in "$RUNNER_TEMP"/images/*.tar; do
             v="$(basename "$a" .tar)"
             d="$(.stakater-actions/standard/go-service/oci-digest.sh "$a")"
             echo "::group::$v ($d)"
-            for p in "${platforms[@]}"; do
-              # The repository's own .trivyignore is not honoured: exceptions live in stakater/actions (ST.2).
-              trivy image --quiet --input "$a" --platform "$p" --scanners vuln --ignore-unfixed \
-                --severity HIGH,CRITICAL --exit-code 1 --ignorefile /dev/null \
-                || { echo "::error::$v ($p) has fixable HIGH or CRITICAL vulnerabilities; nothing was published"; exit 1; }
-            done
-            trivy image --quiet --input "$a" --platform "${platforms[0]}" --format cyclonedx --output "$sboms/$v.cdx.json"
+            .stakater-actions/standard/go-service/scan.sh "$a" "$PLATFORMS" "$sboms/$v.cdx.json"
             echo "::endgroup::"
             digests="$(jq -c --arg v "$v" --arg d "$d" '. + {($v): $d}' <<<"$digests")"
           done
