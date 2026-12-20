@@ -67,4 +67,4 @@ jobs:
             cat "$RUNNER_TEMP/out"; echo "::error::scanning an absent platform passed"; exit 1
           fi
           cat "$RUNNER_TEMP/out"
-          grep -F 'trivy could not scan' "$RUNNER_TEMP/out"
+          grep -F 'clean has no image for linux/s390x' "$RUNNER_TEMP/out"
