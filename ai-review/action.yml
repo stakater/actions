@@ -1,0 +1,57 @@
+name: ai-review
+description: Review a pull request with a language model and post the findings as comments. Advisory only (replaces the-pr-agent/pr-agent).
+inputs:
+  api-key:
+    description: OpenRouter API key.
+    required: true
+  token:
+    description: Token that reads the pull request and comments on it (contents read, issues and pull-requests write).
+    required: false
+    default: ${{ github.token }}
+  model:
+    description: "Model to use, as openrouter/<id>. The default is free: its provider may train on what it is sent."
+    required: false
+    default: openrouter/z-ai/glm-5.3:free
+  fallback-models:
+    description: Models to try in order when the model fails, one per line. Empty for none.
+    required: false
+    default: |
+      openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+      openrouter/google/gemma-4-31b-it:free
+  max-model-tokens:
+    description: Context limit in tokens. Must fit the smallest of the models.
+    required: false
+    default: "200000"
+  max-findings:
+    description: Most findings to report.
+    required: false
+    default: "10"
+  instructions:
+    description: Review instructions, added to PR-Agent's own prompt.
+    required: false
+    default: |
+      Review every changed hunk. Report in this order of priority:
+      (1) bugs and incorrect behaviour, including invalid configuration or misuse of an API;
+      (2) unhandled edge cases, such as empty or missing values, error paths, concurrency, and unset or overridden settings;
+      (3) gaps between what the PR says it does and what the code does;
+      (4) missing tests for changed behaviour, naming the exact case to test;
+      (5) duplication, hacks or needless complexity visible in the diff, only when you can describe a clearly simpler alternative.
+      Start each issue with [Bug], [Edge case], [Gap], [Test] or [Quality].
+      If a finding depends on code outside the diff, say what needs checking.
+      Skip style nits. Report fewer issues rather than weak ones.
+runs:
+  using: composite
+  steps:
+    - name: Review the pull request
+      shell: bash
+      env:
+        API_KEY: ${{ inputs.api-key }}
+        TOKEN: ${{ inputs.token }}
+        MODEL: ${{ inputs.model }}
+        FALLBACK_MODELS: ${{ inputs.fallback-models }}
+        MAX_MODEL_TOKENS: ${{ inputs.max-model-tokens }}
+        MAX_FINDINGS: ${{ inputs.max-findings }}
+        INSTRUCTIONS: ${{ inputs.instructions }}
+      run: |
+        set -euo pipefail
+        "$GITHUB_ACTION_PATH/ai-review.sh"

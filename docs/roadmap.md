@@ -224,6 +224,17 @@ key or page is written into a chart template and shipped in every package and cl
   `docs/migrating.md`, `CHANGELOG.md` and the action README written. Not in scope:
   credentials that arrive through `values.yaml`, rendering the chart.
 
+**Story A.13 — `ai-review`: an advisory AI review on a pull request** 📝 Draft *(⚠️ not approved yet: story, plan and implementation are in one PR at the requester's instruction, and the owner approves or rejects the story by reviewing it; planning: [a13-ai-review](planning/a13-ai-review.md); first caller: `stakater/Forecastle` #608)*
+*As a maintainer of a Stakater repository, I want one action that has a language model review a
+pull request's diff and post its findings as comments, so that I start from a first pass and no
+repository runs a third-party review action with its own token and API key.*
+- **Done:** `ai-review` merged with tests on amd64 and arm64: the reviewer image runs by digest, gets the
+  token and key through the environment and never on a command line, and cannot see the
+  workspace; a missing key, an unsupported event and a malformed input fail with the reason;
+  `README.md`, `CHANGELOG.md` and the action README written, including what leaves the runner;
+  `stakater/Forecastle` calls it by release SHA and one fork pull request there has been
+  reviewed. Not in scope: blocking a merge on the result, code outside the diff.
+
 **Story DX.3 — adoption questions answered in the repository** 🔨 *(asked by the owner 2026-12-05: "answer each question separately … documented in the actions repo")*
 *As a team about to migrate, I want to know how to migrate, what the tests prove, what
 the security checks do and do not cover, and how the rule is enforced, so that nobody

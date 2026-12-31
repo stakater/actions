@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Test stub for docker. Records its arguments, one per line, in $DOCKER_LOG and the value of every
+# variable passed by name (-e NAME) in $DOCKER_ENV. DOCKER_EXIT sets its exit code.
+set -euo pipefail
+printf '%s\n' "$@" > "${DOCKER_LOG:?}"
+: > "${DOCKER_ENV:?}"
+while [[ $# -gt 0 ]]; do
+  if [[ "$1" == "-e" ]]; then
+    shift
+    if [[ "$1" != *=* ]]; then printf '%s=%s\n' "$1" "${!1-<unset>}" >> "$DOCKER_ENV"; fi
+  fi
+  shift
+done
+exit "${DOCKER_EXIT:-0}"

@@ -1,0 +1,72 @@
+name: test-ai-review
+
+on:
+  pull_request:
+    paths: ['ai-review/**', '.github/workflows/test-ai-review.yaml']
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - name: Check out this repository
+        env:
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git remote add origin "https://github.com/${REPO}.git"
+          git fetch -q --depth 1 origin "$SHA"
+          git checkout -q FETCH_HEAD
+
+      # docker is a stub (ai-review/testdata) that records its arguments and environment, so no
+      # image is pulled and no model or GitHub API is called.
+      - name: Every case against the stub
+        run: |
+          set -euo pipefail
+          ai-review/testdata/test.sh
+
+      - name: Put the stub on PATH for the action runs
+        run: |
+          set -euo pipefail
+          echo "$GITHUB_WORKSPACE/ai-review/testdata" >> "$GITHUB_PATH"
+          {
+            echo "DOCKER_LOG=$RUNNER_TEMP/docker.args"
+            echo "DOCKER_ENV=$RUNNER_TEMP/docker.env"
+          } >> "$GITHUB_ENV"
+
+      - name: Review through the action, with its defaults
+        if: github.event_name == 'pull_request'
+        uses: ./ai-review
+        with: { api-key: test-key, token: test-token }
+      - name: Assert the defaults
+        if: github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          cat "$DOCKER_ENV"
+          grep -qx 'CONFIG__MODEL=openrouter/z-ai/glm-5.3:free' "$DOCKER_ENV"
+          grep -qx 'CONFIG__FALLBACK_MODELS=\["openrouter/nvidia/nemotron-3-ultra-550b-a55b:free","openrouter/google/gemma-4-31b-it:free"\]' "$DOCKER_ENV"
+          grep -q '^PR_REVIEWER__EXTRA_INSTRUCTIONS=Review every changed hunk' "$DOCKER_ENV"
+          rm "$DOCKER_LOG" "$DOCKER_ENV"
+
+      - name: An empty key fails the action before a container starts
+        id: bad
+        continue-on-error: true
+        uses: ./ai-review
+        with: { api-key: "", token: test-token }
+      - name: Assert the failure
+        env:
+          BAD: ${{ steps.bad.outcome }}
+        run: |
+          set -euo pipefail
+          test "$BAD" = failure
+          test ! -e "$DOCKER_LOG"
