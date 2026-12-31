@@ -6,6 +6,12 @@ Semantic Versioning (ADR-006). Every user-visible change adds a line under
 
 ## [Unreleased]
 
+### Added
+- `ai-review`: have a language model review a pull request and post its findings as comments. Runs
+  PR-Agent pinned by digest against OpenRouter, without the workspace; advisory only. The default
+  models are free and may train on what they are sent, so use them on public repositories only.
+  Replaces `the-pr-agent/pr-agent` (A.13).
+
 ## [0.8.0] - 2026-12-20
 
 ### Added
