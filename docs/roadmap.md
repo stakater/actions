@@ -224,7 +224,7 @@ key or page is written into a chart template and shipped in every package and cl
   `docs/migrating.md`, `CHANGELOG.md` and the action README written. Not in scope:
   credentials that arrive through `values.yaml`, rendering the chart.
 
-**Story A.13 — `ai-review`: an advisory AI review on a pull request** 📝 Draft *(⚠️ not approved yet: story, plan and implementation are in one PR at the requester's instruction, and the owner approves or rejects the story by reviewing it; planning: [a13-ai-review](planning/a13-ai-review.md); first caller: `stakater/Forecastle` #608)*
+**Story A.13 — `ai-review`: an advisory AI review on a pull request** 🔨 *(merged #41 (58ba570); approved by the owner 2026-12-31, relayed by the requester; story, plan and implementation came in one PR at the requester's instruction; planning: [a13-ai-review](planning/a13-ai-review.md); first caller: `stakater/Forecastle` #608)*
 *As a maintainer of a Stakater repository, I want one action that has a language model review a
 pull request's diff and post its findings as comments, so that I start from a first pass and no
 repository runs a third-party review action with its own token and API key.*
