@@ -1,8 +1,9 @@
 # A.13 — `ai-review`: an advisory AI review on a pull request
 
-Story: `docs/roadmap.md` A.13 (📝 Draft). ⚠️ Deviation from `docs/method.md`: the implementation is
-in the same PR as this doc, ahead of approval, at the requester's instruction. The owner's review
-of that PR is the approval gate; nothing merges without it.
+Story: `docs/roadmap.md` A.13 (🔨 In progress; approved by the owner 2026-12-31, relayed by the
+requester). ⚠️ Deviation from `docs/method.md`: the implementation is
+in the same PR as this doc, ahead of approval, at the requester's instruction. The PR was
+merged without a review recorded on GitHub.
 Driver: `stakater/Forecastle` #608 adds an AI review that runs a third-party image directly
 with `uses: docker://…`, which ADR-002 does not allow.
 
